@@ -1,0 +1,3330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冷凍空調冷量需求計算機</title>
+<style>
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --c-header:#1a2744;--c-bg:#f0f2f5;--c-card:#fff;--c-border:#dde1e6;
+  --q1:#FF6384;--q2:#36A2EB;--q3:#FFCE56;--q4:#4BC0C0;--q5:#9966FF;
+  --radius:8px;--shadow:0 2px 8px rgba(0,0,0,.08);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif;background:var(--c-bg);color:#333;line-height:1.5;font-size:14px}
+header{background:var(--c-header);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+header h1{font-size:20px;font-weight:700;letter-spacing:1px}
+header .actions button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);padding:6px 14px;border-radius:var(--radius);cursor:pointer;margin-left:8px;font-size:13px;transition:background .2s}
+header .actions button:hover{background:rgba(255,255,255,.25)}
+.container{display:grid;grid-template-columns:1fr 420px;gap:20px;max-width:1400px;margin:0 auto;padding:20px}
+@media(max-width:960px){.container{grid-template-columns:1fr}}
+/* Cards */
+.card{background:var(--c-card);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.card-header{display:flex;align-items:center;padding:12px 16px;cursor:pointer;user-select:none;gap:10px;transition:background .15s}
+.card-header:hover{background:#f7f8fa}
+.card-header .color-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.card-header h2{font-size:15px;flex:1}
+.card-header .arrow{transition:transform .25s;font-size:12px;color:#888}
+.card-header .arrow.open{transform:rotate(90deg)}
+.card-body{padding:0 16px 16px;display:none}
+.card-body.open{display:block}
+/* Form elements */
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.field{display:flex;flex-direction:column;gap:3px;flex:1;min-width:120px}
+.field label{font-size:12px;color:#666;white-space:nowrap}
+.field input[type=number],.field select{width:100%;padding:6px 8px;border:1px solid var(--c-border);border-radius:4px;font-size:14px;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:#4a90d9}
+.field input[readonly]{background:#f5f5f5;color:#888}
+.sub-title{font-size:13px;font-weight:600;color:#555;margin:10px 0 6px;padding-bottom:4px;border-bottom:1px dashed #ddd}
+.checkbox-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.checkbox-row label{font-size:13px;cursor:pointer}
+.stage-box{background:#f9fafb;border:1px solid #eee;border-radius:6px;padding:10px 14px;margin:6px 0 10px;display:none}
+.stage-box.visible{display:block}
+/* Toggle switch */
+.toggle{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+.toggle input{display:none}
+.toggle .slider{width:40px;height:22px;background:#ccc;border-radius:11px;position:relative;transition:background .2s}
+.toggle .slider::after{content:'';position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:2px;left:2px;transition:transform .2s}
+.toggle input:checked+.slider{background:#4a90d9}
+.toggle input:checked+.slider::after{transform:translateX(18px)}
+/* Right panel */
+.panel{position:sticky;top:76px;align-self:start}
+.panel .card{margin-bottom:16px}
+.result-table{width:100%;border-collapse:collapse;font-size:13px}
+.result-table th,.result-table td{padding:7px 10px;text-align:right}
+.result-table th{text-align:left;font-weight:600;color:#555}
+.result-table td:first-child{text-align:left}
+.result-table tr{border-bottom:1px solid #f0f0f0}
+.result-table .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.result-total{font-weight:700;font-size:14px;border-top:2px solid #333!important}
+.big-number{font-size:28px;font-weight:700;color:var(--c-header);text-align:center;padding:8px 0}
+.big-sub{text-align:center;font-size:12px;color:#999;margin-top:-6px;margin-bottom:4px}
+.big-label{text-align:center;font-size:12px;color:#888;margin-bottom:4px}
+canvas#donut{display:block;margin:0 auto 10px}
+/* Safety margin */
+.margin-btns{display:flex;gap:6px;justify-content:center;margin:10px 0}
+.margin-btns button{padding:6px 16px;border:2px solid var(--c-header);border-radius:20px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:var(--c-header);transition:all .15s}
+.margin-btns button.active,.margin-btns button:hover{background:var(--c-header);color:#fff}
+.hint{font-size:11px;color:#999;margin-top:2px}
+/* Advanced structure card */
+.adv-card{border:2px solid #FF9800}
+.adv-card .card-header{border-left:4px solid #FF9800}
+.adv-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.adv-table th{background:#fff3e0;padding:6px 8px;text-align:center;font-size:12px;color:#555;border-bottom:2px solid #FF9800}
+.adv-table td{padding:5px 6px;text-align:center;border-bottom:1px solid #eee}
+.adv-table td:first-child{text-align:left;font-weight:600;font-size:12px;white-space:nowrap}
+.adv-table input[type=number]{width:70px;padding:4px 6px;border:1px solid var(--c-border);border-radius:4px;font-size:13px;text-align:center}
+.adv-table input[readonly]{background:#f5f5f5;color:#888}
+.adv-total-row td{font-weight:700;border-top:2px solid #FF9800;background:#fff8f0}
+.adv-notice{background:#fff3e0;border:1px solid #FF9800;border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13px;color:#e65100}
+/* Stage hints */
+.stage-hint{font-size:11px;color:#e53935;margin-left:8px}
+/* Print */
+
+/* Dark mode */
+/* Dark mode - Neon Purple */
+body.dark{
+  --c-header:#0a0e1a;--c-bg:#121212;--c-card:#1e1e1e;--c-border:#333;
+  color:#e0e0e0;
+}
+body.dark header{background:#0a0e1a}
+body.dark .card-header:hover{background:#2a2a2a}
+body.dark .field label{color:#c4b5fd}
+body.dark .field input:not([readonly]), body.dark .field select{
+  background:#FFFFFF;color:#1a1a1a;border:1px solid #7c3aed;
+  box-shadow:0 0 8px rgba(191,148,255,0.5);
+}
+body.dark .field input:not([readonly]):focus, body.dark .field select:focus{
+  border-color:#a78bfa;
+  box-shadow:0 0 14px rgba(191,148,255,0.8), 0 0 4px rgba(139,92,246,0.4);
+}
+body.dark .field input[readonly]{background:#1a1a1a;color:#f3f4f6;border:1px solid #333;box-shadow:none;cursor:default;user-select:all}
+body.dark .sub-title{color:#c4b5fd;border-color:#333}
+body.dark .result-table tr{border-color:#333}
+body.dark .result-table th{color:#a5b4fc}
+body.dark .stage-box{background:#1a1a2e;border-color:#333}
+body.dark .adv-table th{background:#1a1a2e;color:#a5b4fc;border-color:#333}
+body.dark .adv-table td{border-color:#333}
+body.dark .adv-total-row td{background:#1a1a2e}
+body.dark .adv-notice{background:#1a1a2e;border-color:#FF9800;color:#FFB74D}
+body.dark .adv-table input:not([readonly]){background:#FFFFFF;color:#1a1a1a;border-color:#7c3aed;box-shadow:0 0 6px rgba(191,148,255,0.4)}
+body.dark .adv-table input[readonly]{background:#1a1a1a;color:#f3f4f6;border:1px solid #333;box-shadow:none;cursor:default;user-select:all}
+body.dark .adv-panel-sel{background:#FFFFFF!important;color:#1a1a1a!important;border-color:#7c3aed!important;box-shadow:0 0 6px rgba(191,148,255,0.4)}
+body.dark .margin-btns button{background:#1e1e1e;color:#c4b5fd;border-color:#7c3aed}
+body.dark .margin-btns button.active, body.dark .margin-btns button:hover{background:#7c3aed;color:#fff}
+body.dark .hint{color:#666}
+body.dark .big-number{color:#c4b5fd}
+body.dark .checkbox-row label{color:#ddd}
+body.dark .data-modal-inner{background:#1e1e1e}
+body.dark .data-modal-inner input{background:#FFFFFF;color:#1a1a1a;border-color:#7c3aed;box-shadow:0 0 6px rgba(191,148,255,0.3)}
+body.dark .data-modal-inner .dm-tab.active{background:#1e1e1e;color:#c4b5fd;border-bottom-color:#1e1e1e}
+body.dark .data-modal-inner .dm-tab{background:#121212;color:#888;border-color:#333}
+body.dark .data-modal-inner table{border-color:#333}
+body.dark .data-modal-inner th{background:#1a1a2e;color:#a5b4fc;border-color:#333}
+body.dark .data-modal-inner td{border-color:#333}
+body.dark .toggle .slider{background:#444}
+body.dark .toggle input:checked+.slider{background:#7c3aed}
+body.dark .hp-panel{background:#1a1a2e!important;border-color:#7c3aed!important}
+body.dark #r_suggested_cap{color:#93c5fd!important}
+body.dark #r_suggested_cap_note{color:#9ca3af!important}
+body.dark #evap_td_select{background:#2a2a3e!important;color:#e0e0e0!important;border-color:#7c3aed!important}
+body.dark #evap_td_warning{color:#ffab40!important}
+body.dark #cond_T_amb { background:#1e1e1e; color:#fff; border-color:#444; box-shadow: 0 0 8px rgba(191,148,255,0.6); }
+body.dark #cond_td_select { background:#1e1e1e; color:#fff; border-color:#444; }
+body.dark #cond_note { background:rgba(255,255,255,0.05); color:#9ca3af; }
+body.dark #cond_warning { background:rgba(230,81,0,0.15); color:#fb923c; border-color:#c2410c; }
+body.dark #blast_mode_indicator { background:rgba(245,158,11,0.18); }
+/* Evaporator Advisor */
+.evap-panel{border:2px solid #00897B;background:linear-gradient(135deg,#E0F2F1 0%,#F1F8E9 100%);margin-top:12px}
+.evap-panel .card-header{background:#00897B!important;color:#fff!important;cursor:default}
+.evap-advice-row{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid #e0e0e0;font-size:14px;gap:8px;flex-wrap:wrap}
+.evap-advice-row:last-child{border-bottom:none}
+.evap-advice-label{font-weight:600;color:#333;flex:1}
+.evap-advice-value{font-weight:700;font-size:16px;color:#00695C;text-align:right;min-width:140px}
+.evap-audit-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.evap-audit-row label{font-size:13px;font-weight:600;color:#555;min-width:100px}
+.evap-audit-row input{width:120px;padding:4px 8px;border:1px solid #ccc;border-radius:4px;font-size:14px;text-align:right}
+.evap-audit-badge{font-size:12px;font-weight:700;padding:2px 10px;border-radius:10px;min-width:70px;text-align:center}
+.evap-audit-badge.pass{background:#C8E6C9;color:#2E7D32}
+.evap-audit-badge.fail{background:#FFCDD2;color:#C62828}
+.evap-audit-badge.none{background:#eee;color:#999}
+.evap-fin-pitch{font-size:15px;font-weight:700;color:#00695C;padding:4px 12px;background:#E0F2F1;border-radius:6px;display:inline-block}
+.evap-range-note{font-size:11px;color:#888;font-weight:400;min-width:120px;text-align:right;white-space:nowrap}
+body.dark .evap-range-note{color:#6b9e8a}
+body.dark .evap-panel{background:#0d1a1a!important;border-color:#00897B!important}
+body.dark .evap-panel .card-header{background:#00695C!important}
+.cond-panel { border-top: 3px solid #E65100; }
+.dark .cond-panel { border-color: #FF6D00; }
+.dark .cond-panel .card-header { background: #BF360C !important; }
+body.dark .evap-advice-label{color:#a7f3d0}
+body.dark .evap-advice-value{color:#6ee7b7}
+body.dark .evap-audit-row label{color:#a7f3d0}
+body.dark .evap-audit-row input{background:#fff;color:#1a1a1a;border-color:#00897B;box-shadow:0 0 6px rgba(110,231,183,0.4)}
+body.dark .evap-audit-badge.pass{background:#1b4332;color:#6ee7b7}
+body.dark .evap-audit-badge.fail{background:#3b1010;color:#fca5a5}
+body.dark .evap-fin-pitch{background:#1a2e2e;color:#6ee7b7}
+body.dark .auto-btn{background:#7c3aed;color:#fff;border-color:#7c3aed}
+body.dark .est-result{color:#c4b5fd}
+
+/* Theme toggle */
+.theme-toggle{display:flex;align-items:center;cursor:pointer;margin-right:4px;font-size:1.1rem;user-select:none}
+.theme-toggle input{display:none}
+.theme-toggle .toggle-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .2s}
+.theme-toggle .toggle-icon:hover{background:rgba(255,255,255,.15)}
+
+/* Editable field colors */
+.field input:not([readonly]),.field select{background:#e8f0fe}
+.field input[readonly]{background:#f0f0f0;color:#555;border:1px solid #ddd;cursor:default;user-select:all}
+.field input:focus,.field select:focus{outline:none;border-color:#1976D2;box-shadow:0 0 0 2px rgba(25,118,210,.15)}
+
+/* Unit labels */
+.field-unit{position:relative}
+.field-unit::after{content:attr(data-unit);position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#999;pointer-events:none}
+.field-unit input,.field-unit select{padding-right:36px}
+
+/* Data modal */
+.data-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6)}
+.data-modal-inner{max-width:900px;max-height:90vh;overflow-y:auto;margin:5vh auto;background:var(--c-card);border-radius:12px;padding:24px;position:relative}
+.data-modal-inner h2{font-size:1.1rem;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.data-modal-inner .dm-close{background:none;border:none;font-size:1.5rem;cursor:pointer;color:inherit;padding:0 4px}
+.dm-tabs{display:flex;gap:0;border-bottom:2px solid var(--c-border);margin-bottom:16px;flex-wrap:wrap}
+.dm-tab{padding:8px 14px;cursor:pointer;font-size:.82rem;border:1px solid var(--c-border);border-bottom:none;border-radius:6px 6px 0 0;background:#f5f7fa;color:#666;margin-bottom:-2px;transition:all .2s}
+.dm-tab.active{background:var(--c-card);color:#1a2744;font-weight:600;border-bottom-color:var(--c-card)}
+.dm-panel{display:none}
+.dm-panel.active{display:block}
+.dm-table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.82rem}
+.dm-table th,.dm-table td{border:1px solid var(--c-border);padding:4px 6px;text-align:center}
+.dm-table th{background:#f5f7fa;font-weight:500;font-size:.78rem}
+.dm-table input{width:100%;padding:3px 4px;border:1px solid var(--c-border);border-radius:4px;text-align:center;font-size:.8rem;box-sizing:border-box}
+.dm-table input.wide{min-width:100px;text-align:left}
+.dm-table .del-btn{cursor:pointer;color:#e53935;font-size:1rem;background:none;border:none;padding:2px 6px}
+.dm-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+.dm-actions button{padding:8px 18px;border-radius:6px;font-size:.88rem;cursor:pointer;border:1px solid var(--c-border);transition:all .2s}
+.dm-btn-save{background:#1a2744;color:#fff;border-color:#1a2744}
+.dm-btn-save:hover{background:#2a3a5a}
+.dm-btn-reset{background:#fff;color:#e53935;border-color:#e53935}
+.dm-btn-reset:hover{background:#ffeaea}
+.dm-btn-export,.dm-btn-import{background:#e8eaf6;border:1px solid #5c6bc0;color:#283593;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:.85rem;transition:all .2s}
+.dm-btn-export:hover,.dm-btn-import:hover{background:#c5cae9}
+.adv-panel-sel{font-size:11px;max-width:150px;padding:3px 4px;border:1px solid var(--c-border);border-radius:4px}
+.dm-add-row{display:inline-block;margin:6px 0;padding:4px 12px;font-size:.8rem;cursor:pointer;background:#e8f0fe;border:1px solid #90caf9;border-radius:4px;color:#1565c0}
+.dm-add-row:hover{background:#bbdefb}
+.dm-note{font-size:.75rem;color:#999;margin:4px 0}
+
+/* HP panel styling */
+.hp-panel{border:2px solid #2196F3;background:linear-gradient(135deg,#E3F2FD 0%,#F1F8FF 100%)}
+.hp-range{font-size:2.2rem;font-weight:800;letter-spacing:1px;transition:color .3s}
+.hp-range.freezer{color:#0D47A1}
+.hp-range.chiller{color:#1B5E20}
+.hp-mode-tag{display:inline-block;padding:4px 14px;border-radius:16px;font-size:1rem;font-weight:700;margin:8px 0}
+.hp-mode-tag.freezer{background:#E3F2FD;color:#0D47A1;border:2px solid #1976D2}
+.hp-mode-tag.chiller{background:#E8F5E9;color:#1B5E20;border:2px solid #2E7D32}
+body.dark .hp-mode-tag.freezer{background:#0D47A1;color:#E3F2FD}
+body.dark .hp-mode-tag.chiller{background:#1B5E20;color:#E8F5E9}
+.print-footer{display:none}
+
+@page{margin:0}
+@media print{
+  body, body.dark{
+    background:#fff!important;color:#333!important;font-size:11px;margin:1.5cm;
+    --c-bg:#fff;--c-card:#fff;--c-border:#e0e0e0;--c-header:#1a2744;
+  }
+  body.dark .field label{color:#666!important}
+  body.dark .field input,body.dark .field select{background:#fff!important;color:#333!important;border-color:#e0e0e0!important;box-shadow:none!important}
+  body.dark .big-number{color:#1a2744!important}
+  body.dark .sub-title{color:#555!important;border-color:#e0e0e0!important}
+  body.dark .result-table th{color:#777!important}
+  body.dark .result-table tr{border-color:#e0e0e0!important}
+  body.dark .hint{color:#999!important}
+  body.dark .adv-table th{background:#f5f7fa!important;color:#666!important}
+  body.dark .adv-table td{border-color:#e0e0e0!important}
+  body.dark .card-header{background:#fff!important;color:#333!important}
+  body.dark .stage-box{background:#f8f9fb!important;border-color:#e0e0e0!important}
+  body.dark .hp-panel{background:#fff!important;border-color:#2196F3!important}
+  .evap-panel{border-color:#00897B!important;background:#fff!important}
+  body.dark .evap-panel{background:#fff!important}
+  body.dark .evap-advice-label{color:#333!important}
+  body.dark .evap-advice-value{color:#00695C!important}
+  body.dark .evap-audit-row label{color:#333!important}
+  body.dark .evap-fin-pitch{background:#E0F2F1!important;color:#00695C!important}
+  body.dark .evap-audit-badge.pass{background:#C8E6C9!important;color:#2E7D32!important}
+  body.dark .evap-audit-badge.fail{background:#FFCDD2!important;color:#C62828!important}
+  .cond-panel{border-color:#E65100!important;background:#fff!important}
+  body.dark .cond-panel{background:#fff!important}
+  body.dark .cond-panel .evap-advice-label{color:#333!important}
+  body.dark .cond-panel .evap-advice-value{color:#BF360C!important}
+  body.dark .hp-mode-tag.freezer{background:#E3F2FD!important;color:#0D47A1!important}
+  body.dark .hp-mode-tag.chiller{background:#E8F5E9!important;color:#1B5E20!important}
+
+  header .actions{display:none!important}
+  .theme-toggle,.data-modal-overlay,#lang_toggle{display:none!important}
+
+  .container{display:block!important}
+  .card-body{display:block!important}
+  .panel{position:static!important}
+  header{position:static!important;background:#1a2744!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff}
+  .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;margin-bottom:12px}
+  input[type=checkbox]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-footer{display:block!important}
+}
+.est-result{font-size:12px;color:#36A2EB;margin:4px 0 8px;min-height:18px;font-weight:600}
+.auto-btn{background:#36A2EB;color:#fff;border:none;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:13px;font-weight:600;transition:background .2s;white-space:nowrap}
+.auto-btn:hover{background:#2980b9}
+#blast_panel { background: rgba(245,158,11,0.05); border-radius: 6px; }
+.dark #blast_panel { background: rgba(245,158,11,0.1); }
+.blast-active-tag { display:inline-block; background:#f59e0b; color:#000; font-size:0.75em; padding:1px 8px; border-radius:10px; margin-left:8px; font-weight:600; }
+@media print { .blast-active-tag { background:#f59e0b !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #blast_mode_indicator { -webkit-print-color-adjust:exact; print-color-adjust:exact; background:rgba(245,158,11,0.15)!important; border:1px solid #f59e0b!important; color:#92400e!important; }
+  #r_hp_blast_note { background:rgba(245,158,11,0.1)!important; border-color:#f59e0b!important; color:#92400e!important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body.dark #blast_mode_indicator{background:rgba(245,158,11,0.15)!important;color:#92400e!important}
+  body.dark #r_hp_blast_note{background:rgba(245,158,11,0.1)!important;color:#92400e!important}
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1><span data-i18n="app_title">🧊 冷凍空調冷量需求計算機</span><span class="version-tag" data-i18n="version_tag">v3.0 離線版</span></h1>
+  <div class="actions">
+    <button onclick="toggleLang()" id="lang_toggle" style="font-weight:700;min-width:50px" data-i18n="lang_label">繁中</button>
+    <label class="theme-toggle" title="切換深色模式">
+      <input type="checkbox" id="theme_toggle" onchange="toggleTheme()">
+      <span class="toggle-icon" id="theme_icon">🌙</span>
+    </label>
+    <button onclick="saveProject()" data-i18n="btn_save_project">💾 儲存專案</button>
+    <button onclick="document.getElementById('proj_load_file').click()" data-i18n="btn_load_project">📂 載入專案</button>
+    <input type="file" id="proj_load_file" accept=".json" style="display:none" onchange="loadProject(event)">
+    <button onclick="resetAll()" data-i18n="btn_reset">🔄 重設</button>
+    <button onclick="openDataModal()" data-i18n="btn_settings">⚙️ 數據管理</button>
+    <button class="print-btn" onclick="document.getElementById('print_date').textContent=new Date().toLocaleDateString();window.print()" data-i18n="btn_print">🖨️ 列印</button>
+  </div>
+</header>
+<div class="data-modal-overlay" id="data_modal">
+  <div class="data-modal-inner">
+    <h2><span data-i18n="dm_title">數據管理中心</span> <button class="dm-close" onclick="closeDataModal()">&times;</button></h2>
+    <div class="dm-tabs" id="dm_tabs"></div>
+    <div id="dm_panels"></div>
+    <div class="dm-actions">
+      <button class="dm-btn-export" onclick="dmExportJSON()" title="匯出所有資料為 JSON" data-i18n="dm_export">📤 匯出 JSON</button>
+      <button class="dm-btn-import" onclick="document.getElementById('dm_import_file').click()" title="從 JSON 檔案匯入" data-i18n="dm_import">📥 匯入 JSON</button>
+      <input type="file" id="dm_import_file" accept=".json" style="display:none" onchange="dmImportJSON(event)">
+      <button class="dm-btn-reset" onclick="dmRestoreDefaults()" data-i18n="dm_restore">恢復預設值</button>
+      <button class="dm-btn-save" onclick="dmSaveAndClose()" data-i18n="dm_save">儲存並關閉</button>
+    </div>
+  </div>
+</div>
+<div class="container">
+<!-- LEFT: Inputs -->
+<div class="left">
+
+<!-- Q1 -->
+<div class="card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid var(--q1)">
+    <span class="color-dot" style="background:var(--q1)"></span>
+    <h2 data-i18n="q1_title">Q1 — 牆體漏熱 (Transmission Load)</h2>
+    <span class="arrow open">▶</span>
+  </div>
+  <div class="card-body open">
+    <div id="q1_adv_notice" class="adv-notice" style="display:none" data-i18n="q1_adv_notice">⚠️ 已啟用詳細結構模式，Q1 數值由進階模組計算</div>
+    <div class="sub-title" data-i18n="sec_dimensions">庫體維度</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_length">長 L</label><div class="field-unit" data-unit="m"><input type="number" id="L" value="12" min="0" step="0.1" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_width">寬 W</label><div class="field-unit" data-unit="m"><input type="number" id="W" value="8" min="0" step="0.1" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_height">高 H</label><div class="field-unit" data-unit="m"><input type="number" id="H" value="5" min="0" step="0.1" oninput="calc()"></div></div>
+    </div>
+    <div class="sub-title" data-i18n="sec_env">環境參數</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_t_ext">外部最高溫 T_ext</label><div class="field-unit" data-unit="°C"><input type="number" id="T_ext" value="33" step="0.5" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_t_int">庫內目標溫 T_int</label><div class="field-unit" data-unit="°C"><input type="number" id="T_int" value="-20" step="0.5" oninput="calc()"></div></div>
+    </div>
+    <div class="sub-title" data-i18n="sec_panel">🏭 庫板選擇</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_vendor">廠商 (Vendor)</label>
+        <select id="sel_vendor" onchange="onVendorChange();calc()"></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_material">材質 (Material)</label>
+        <select id="sel_material" onchange="onMaterialChange();calc()"></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_thickness">厚度 (Thickness)</label>
+        <select id="panel_thick" onchange="onPanelThickChange();calc()"></select>
+      </div>
+    </div>
+    <div class="sub-title" data-i18n="sec_insulation">隔熱性能</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_d_mm">庫板厚度 d</label><div class="field-unit" data-unit="mm"><input type="number" id="d_mm" value="150" min="1" step="10" readonly oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_k_val">熱傳導率 k</label><div class="field-unit" data-unit="W/m·K"><input type="number" id="k_val" value="0.02035" min="0.001" step="0.001" readonly oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_K_display">K 值</label><div class="field-unit" data-unit="W/m²·K"><input type="number" id="K_display" readonly></div></div>
+    </div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_A_display">總表面積 A</label><div class="field-unit" data-unit="m²"><input type="number" id="A_display" readonly></div></div>
+    </div>
+    <div class="sub-title" data-i18n="sec_runtime">運轉基準</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_t_run">每日運轉小時 t_run</label><div class="field-unit" data-unit="h"><input type="number" id="t_run" value="20" min="1" max="24" step="1" oninput="calc()"></div></div>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="chk_solar" onchange="calc()">
+        <span data-i18n="lbl_solar">☀️ 太陽輻射補償 — 室外/屋頂 ΔT +3K (Solar Radiation Correction)</span>
+      </label>
+    </div>
+    <p class="hint" id="hint_solar" style="display:none" data-i18n="hint_solar">※ 已啟用：簡易模式 ΔT +3K；進階模式自動補償天花板，外牆請手動調整 ΔT</p>
+  </div>
+</div>
+
+<!-- Advanced Structure Module -->
+<div class="card adv-card" id="adv_card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid #FF9800">
+    <span class="color-dot" style="background:#FF9800"></span>
+    <h2 data-i18n="adv_title">📐 進階結構計算 (Advanced Structure)</h2>
+    <span class="arrow">▶</span>
+  </div>
+  <div class="card-body">
+    <div style="margin:8px 0 12px">
+      <label class="toggle">
+        <input type="checkbox" id="adv_mode" onchange="onAdvModeToggle();calc()">
+        <span class="slider"></span>
+        <span data-i18n="adv_toggle">📐 啟用詳細結構計算 (Advanced Structure Mode)</span>
+      </label>
+    </div>
+    <div id="adv_content" style="display:none">
+      <table class="adv-table">
+        <thead>
+          <tr>
+            <th data-i18n="adv_face">面</th>
+            <th data-i18n="adv_panel">庫板</th>
+            <th data-i18n="adv_area">面積</th>
+            <th data-i18n="adv_thick">厚度</th>
+            <th data-i18n="adv_k_conduct">k</th>
+            <th data-i18n="adv_K_overall">K</th>
+            <th data-i18n="adv_dt">ΔT</th>
+            <th data-i18n="adv_load">負荷</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-i18n="face_east">東牆 (East)</td>
+            <td><select id="adv_panel_east" class="adv-panel-sel" onchange="onAdvPanelSelect('east');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_east" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_east" step="1" min="1" oninput="calcAdvK('east');calc()"></td>
+            <td><input type="number" id="adv_kc_east" step="0.001" min="0.001" oninput="calcAdvK('east');calc()"></td>
+            <td><input type="number" id="adv_k_east" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_east" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_east">-</td>
+          </tr>
+          <tr>
+            <td data-i18n="face_west">西牆 (West)</td>
+            <td><select id="adv_panel_west" class="adv-panel-sel" onchange="onAdvPanelSelect('west');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_west" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_west" step="1" min="1" oninput="calcAdvK('west');calc()"></td>
+            <td><input type="number" id="adv_kc_west" step="0.001" min="0.001" oninput="calcAdvK('west');calc()"></td>
+            <td><input type="number" id="adv_k_west" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_west" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_west">-</td>
+          </tr>
+          <tr>
+            <td data-i18n="face_south">南牆 (South)</td>
+            <td><select id="adv_panel_south" class="adv-panel-sel" onchange="onAdvPanelSelect('south');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_south" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_south" step="1" min="1" oninput="calcAdvK('south');calc()"></td>
+            <td><input type="number" id="adv_kc_south" step="0.001" min="0.001" oninput="calcAdvK('south');calc()"></td>
+            <td><input type="number" id="adv_k_south" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_south" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_south">-</td>
+          </tr>
+          <tr>
+            <td data-i18n="face_north">北牆 (North)</td>
+            <td><select id="adv_panel_north" class="adv-panel-sel" onchange="onAdvPanelSelect('north');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_north" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_north" step="1" min="1" oninput="calcAdvK('north');calc()"></td>
+            <td><input type="number" id="adv_kc_north" step="0.001" min="0.001" oninput="calcAdvK('north');calc()"></td>
+            <td><input type="number" id="adv_k_north" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_north" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_north">-</td>
+          </tr>
+          <tr>
+            <td data-i18n="face_ceil">天花板 (Ceiling)</td>
+            <td><select id="adv_panel_ceil" class="adv-panel-sel" onchange="onAdvPanelSelect('ceil');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_ceil" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_ceil" step="1" min="1" oninput="calcAdvK('ceil');calc()"></td>
+            <td><input type="number" id="adv_kc_ceil" step="0.001" min="0.001" oninput="calcAdvK('ceil');calc()"></td>
+            <td><input type="number" id="adv_k_ceil" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_ceil" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_ceil">-</td>
+          </tr>
+          <tr>
+            <td data-i18n="face_floor">地板 (Floor)</td>
+            <td><select id="adv_panel_floor" class="adv-panel-sel" onchange="onAdvPanelSelect('floor');calc()" style="font-size:11px;max-width:140px;padding:2px"><option value="sync">同步 Q1</option></select></td>
+            <td><input type="number" id="adv_a_floor" step="0.1" readonly oninput="calc()"></td>
+            <td><input type="number" id="adv_d_floor" step="1" min="1" oninput="calcAdvK('floor');calc()"></td>
+            <td><input type="number" id="adv_kc_floor" step="0.001" min="0.001" oninput="calcAdvK('floor');calc()"></td>
+            <td><input type="number" id="adv_k_floor" step="0.0001" readonly></td>
+            <td><input type="number" id="adv_dt_floor" step="0.5" oninput="calc()"></td>
+            <td id="adv_q_floor">-</td>
+          </tr>
+          <tr class="adv-total-row">
+            <td data-i18n="adv_total">合計</td>
+            <td>—</td>
+            <td id="adv_a_total">-</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td id="adv_q_total">-</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Q2 -->
+<div class="card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid var(--q2)">
+    <span class="color-dot" style="background:var(--q2)"></span>
+    <h2 data-i18n="q2_title">Q2 — 貨物熱 (Product Load)</h2>
+    <span class="arrow open">▶</span>
+  </div>
+  <div class="card-body open">
+    <div class="sub-title" data-i18n="sec_product">🧬 貨品選擇 (Product Selection)</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_product_cat">貨品類別</label>
+        <select id="product_cat" onchange="onProductCatChange()"><option value="">— 請選擇類別 —</option></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_product_item">貨品名稱</label>
+        <select id="product_item" onchange="onProductItemChange()"><option value="">— 請先選類別 —</option></select>
+      </div>
+    </div>
+
+    <div class="sub-title" data-i18n="sec_mass_est">📦 進貨量估算 (Mass Estimation)</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_bulk_density">堆裝密度</label>
+        <select id="bulk_density"></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_space_util">空間利用率</label>
+        <input type="number" id="space_util" value="0.4" min="0" max="1" step="0.05">
+      </div>
+      <div class="field"><label data-i18n="lbl_daily_pct">每日進貨比例</label>
+        <input type="number" id="daily_pct" value="0.1" min="0" max="1" step="0.01">
+      </div>
+      <div class="field" style="justify-content:flex-end">
+        <button class="auto-btn" onclick="autoEstimateMass()" data-i18n="btn_auto_est">🔢 自動估算</button>
+      </div>
+    </div>
+    <div class="est-result" id="est_result"></div>
+
+    <div class="sub-title" data-i18n="sec_temp_boundary">🌡️ 溫度邊界 (Temperature Boundary)</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_t_start">入庫溫度 T_start</label><div class="field-unit" data-unit="°C"><input type="number" id="T_start" value="25" step="0.5" oninput="autoDetectStages();calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_t_target">目標溫度 T_target</label><div class="field-unit" data-unit="°C"><input type="number" id="T_target" value="-18" step="0.5" oninput="autoDetectStages();calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_t_freeze">凍結點 T_freeze</label><div class="field-unit" data-unit="°C"><input type="number" id="T_freeze" value="-1" step="0.5" oninput="autoDetectStages();calc()"></div></div>
+    </div>
+
+    <div class="sub-title" data-i18n="sec_cargo_params">⚖️ 貨物參數</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_mass">貨物質量 m</label><div class="field-unit" data-unit="kg"><input type="number" id="mass" value="5000" min="0" step="100" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_batches">每日批次</label><input type="number" id="batches" value="1" min="0" step="1" oninput="calc()"></div>
+    </div>
+
+    <!-- Blast Mode -->
+    <div class="checkbox-row" style="margin-top:8px;">
+      <input type="checkbox" id="chk_blast" onchange="toggleBlastMode();calc()">
+      <label for="chk_blast"><strong data-i18n="lbl_blast_mode">⚡ 快速降溫模式 (Blast Mode)</strong></label>
+    </div>
+    <div id="blast_panel" class="sub-section" style="display:none;border-left:3px solid #f59e0b;padding-left:12px;margin:6px 0 10px 0;">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_t_pull">拉溫時間 t_pull</label><div class="field-unit" data-unit="h"><input type="number" id="t_pull" value="6" min="0.1" step="0.5" oninput="calc()"></div></div>
+      </div>
+      <div class="hint" id="blast_hint" data-i18n="blast_hint" style="color:#f59e0b;font-size:0.85em;margin-top:4px;">已啟用性能優先模式，將根據拉溫時間校核設備功率。</div>
+    </div>
+
+    <!-- Stage 1 -->
+    <div class="checkbox-row">
+      <input type="checkbox" id="chk_s1" checked onchange="toggleStage();calc()">
+      <label for="chk_s1"><strong data-i18n="stage1_title">Stage 1：凍結前顯熱 (Pre-freeze Sensible)</strong></label>
+      <span class="stage-hint" id="hint_s1"></span>
+    </div>
+    <div class="stage-box visible" id="box_s1">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_cp1">比熱 Cp1</label><div class="field-unit" data-unit="kJ/kg·K"><input type="number" id="Cp1" value="3.2" min="0" step="0.1" oninput="calc()"></div></div>
+      </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="checkbox-row">
+      <input type="checkbox" id="chk_s2" checked onchange="toggleStage();calc()">
+      <label for="chk_s2"><strong data-i18n="stage2_title">Stage 2：結冰潛熱 (Latent Heat)</strong></label>
+      <span class="stage-hint" id="hint_s2"></span>
+    </div>
+    <div class="stage-box visible" id="box_s2">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_latent">潛熱 h_latent</label><div class="field-unit" data-unit="kJ/kg"><input type="number" id="h_latent" value="250" min="0" step="5" oninput="calc()"></div></div>
+      </div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="checkbox-row">
+      <input type="checkbox" id="chk_s3" checked onchange="toggleStage();calc()">
+      <label for="chk_s3"><strong data-i18n="stage3_title">Stage 3：凍結後顯熱 (Post-freeze Sensible)</strong></label>
+      <span class="stage-hint" id="hint_s3"></span>
+    </div>
+    <div class="stage-box visible" id="box_s3">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_cp2">比熱 Cp2</label><div class="field-unit" data-unit="kJ/kg·K"><input type="number" id="Cp2" value="1.7" min="0" step="0.1" oninput="calc()"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Q3 -->
+<div class="card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid var(--q3)">
+    <span class="color-dot" style="background:var(--q3)"></span>
+    <h2 data-i18n="q3_title">Q3 — 換氣熱 (Infiltration Load)</h2>
+    <span class="arrow open">▶</span>
+  </div>
+  <div class="card-body open">
+    <div class="sub-title" data-i18n="sec_q3_basic">📐 基礎參數</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_volume">庫內體積 V</label><div class="field-unit" data-unit="m³"><input type="number" id="V_vol" readonly></div></div>
+      <div class="field"><label data-i18n="lbl_n_air">每日換氣次數 n</label><div class="field-unit" data-unit="次/日"><input type="number" id="n_air" value="5" min="0" step="1" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_rho_air">空氣密度 ρ</label><div class="field-unit" data-unit="kg/m³"><input type="number" id="rho_air" readonly style="background:#f5f5f5;color:#888"></div></div>
+    </div>
+    <div class="sub-title" data-i18n="sec_h_out">🌡️ 外部焓值 h_outside</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_h_out_sel">工況選擇</label>
+        <select id="h_out_sel" onchange="onHOutSelChange()"></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_h_out_val">h_outside 數值</label>
+        <div class="field-unit" data-unit="kJ/kg"><input type="number" id="h_out_val" value="102.3" step="0.1" oninput="calcQ3Dh();calc()"></div>
+      </div>
+    </div>
+    <div class="sub-title" data-i18n="sec_h_in">❄️ 庫內焓值 h_inside</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_h_in_sel">工況選擇</label>
+        <select id="h_in_sel" onchange="onHInSelChange()"></select>
+      </div>
+      <div class="field"><label data-i18n="lbl_h_in_val">h_inside 數值</label>
+        <div class="field-unit" data-unit="kJ/kg"><input type="number" id="h_in_val" value="-15.8" step="0.1" oninput="calcQ3Dh();calc()"></div>
+      </div>
+    </div>
+    <div class="sub-title" data-i18n="sec_q3_result">📊 計算結果</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_dh">焓差 Δh = h_out − h_in</label><div class="field-unit" data-unit="kJ/kg"><input type="number" id="dh_display" readonly style="background:#f5f5f5;color:#888;font-weight:700"></div></div>
+    </div>
+    <div style="margin-top:8px">
+      <label class="toggle">
+        <input type="checkbox" id="ante_room" onchange="anteRoomToggle();calc()">
+        <span class="slider"></span>
+        <span data-i18n="ante_room_label">有前室 (Ante Room) — 自動切換外部焓值為緩衝間條件</span>
+      </label>
+    </div>
+    <p class="hint" data-i18n="q3_formula">※ 公式: Q3 = V × n × Δh × ρ / 3600 (kWh/day)</p>
+    <p class="hint" id="hint_ach_suggest"></p>
+  </div>
+</div>
+
+<!-- Q4 -->
+<div class="card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid var(--q4)">
+    <span class="color-dot" style="background:var(--q4)"></span>
+    <h2 data-i18n="q4_title">Q4 — 設備熱 (Internal Equipment)</h2>
+    <span class="arrow open">▶</span>
+  </div>
+  <div class="card-body open">
+
+    <!-- Fan Section - Always enabled -->
+    <div class="sub-title" data-i18n="sec_fan">🌀 蒸發器風扇 (Evaporator Fans) — 必選</div>
+    <div style="margin:6px 0 8px">
+      <label style="font-size:13px;cursor:pointer;margin-right:16px">
+        <input type="radio" name="fan_mode" value="simple" checked onchange="onFanModeChange();calc()"> <span data-i18n="fan_simple">簡易估算</span>
+        <span style="font-size:11px;color:#999" data-i18n="fan_simple_tooltip" title="初步估算使用，精準標書建議切換至精準模式">ℹ️</span>
+      </label>
+      <label style="font-size:13px;cursor:pointer">
+        <input type="radio" name="fan_mode" value="precise" onchange="onFanModeChange();calc()"> <span data-i18n="fan_precise">精準計算</span>
+      </label>
+    </div>
+    <!-- Simple mode -->
+    <div id="fan_simple" class="row">
+      <div class="field"><label data-i18n="lbl_fan_simple_kw">庫體體積估算功率</label><div class="field-unit" data-unit="kW"><input type="number" id="fan_simple_kw" readonly></div></div>
+      <div class="field"><label data-i18n="lbl_fan_simple_h">每日運作時數</label><div class="field-unit" data-unit="h"><input type="number" id="fan_simple_h" value="22" min="0" max="24" step="0.5" oninput="calc()"></div></div>
+    </div>
+    <div id="fan_simple_hint" class="hint" style="margin-bottom:8px"></div>
+    <!-- Precise mode -->
+    <div id="fan_precise" style="display:none">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_fan_spec">風扇規格</label>
+          <select id="fan_spec" onchange="onFanSpecChange();calc()">
+            <option value="0.06">300mm (0.06 kW)</option>
+            <option value="0.16">400mm (0.16 kW)</option>
+            <option value="0.45" selected>500mm (0.45 kW)</option>
+            <option value="1.0">630mm (1.0 kW)</option>
+            <option value="custom">✏️ 自訂 (Custom)</option>
+          </select>
+        </div>
+        <div class="field" id="fan_custom_wrap" style="display:none"><label data-i18n="lbl_fan_custom_kw">自訂單台功率</label><input type="number" id="fan_custom_kw" value="0.5" min="0" step="0.01" oninput="calc()"></div>
+        <div class="field"><label data-i18n="lbl_fan_qty">總風扇數量</label><div class="field-unit" data-unit="台"><input type="number" id="fan_prec_qty" value="4" min="0" step="1" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_fan_h">每日運作時數</label><div class="field-unit" data-unit="h"><input type="number" id="fan_prec_h" value="22" min="0" max="24" step="0.5" oninput="calc()"></div></div>
+      </div>
+    </div>
+
+    <!-- Forklift Section -->
+    <div class="sub-title">
+      <label class="checkbox-row" style="border:none;margin:0;padding:0">
+        <input type="checkbox" id="chk_forklift" checked onchange="onQ4Toggle();calc()">
+        <span data-i18n="sec_forklift">🚜 叉車 (Forklift)</span>
+      </label>
+    </div>
+    <div id="sec_forklift">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_fork_spec">規格</label>
+          <select id="fork_spec" onchange="onForkSpecChange();calc()">
+            <option value="1.0">1.0 噸 (1.0 kW)</option>
+            <option value="1.5">1.5 噸 (1.5 kW)</option>
+            <option value="2.0" selected>2.0 噸 (2.0 kW)</option>
+            <option value="custom">✏️ 自訂 (Custom)</option>
+          </select>
+        </div>
+        <div class="field"><label data-i18n="lbl_fork_kw">散熱功率</label><div class="field-unit" data-unit="kW"><input type="number" id="fork_kw" value="2.0" min="0" step="0.1" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_fork_qty">叉車數量 (Units)</label><div class="field-unit" data-unit="台"><input type="number" id="fork_qty" value="1" min="1" step="1" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_fork_h">每日作業時數</label><div class="field-unit" data-unit="h"><input type="number" id="fork_h" value="4" min="0" step="0.5" oninput="calc()"></div></div>
+      </div>
+    </div>
+
+    <!-- Conveyor / Other Equipment Section -->
+    <div class="sub-title">
+      <label class="checkbox-row" style="border:none;margin:0;padding:0">
+        <input type="checkbox" id="chk_conveyor" onchange="onQ4Toggle();calc()">
+        <span data-i18n="sec_conveyor">📦 傳送帶 / 其他器械 (Conveyor / Other)</span>
+      </label>
+    </div>
+    <div id="sec_conveyor" style="display:none">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_conv_kw">功率</label><div class="field-unit" data-unit="kW"><input type="number" id="conv_kw" value="1.5" min="0" step="0.1" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_conv_h">每日運作時數</label><div class="field-unit" data-unit="h"><input type="number" id="conv_h" value="8" min="0" step="0.5" oninput="calc()"></div></div>
+      </div>
+    </div>
+
+    <!-- Defrost Section -->
+    <div class="sub-title">
+      <label class="checkbox-row" style="border:none;margin:0;padding:0">
+        <input type="checkbox" id="chk_defrost" checked onchange="onQ4Toggle();calc()">
+        <span data-i18n="sec_defrost">🔥 除霜 (Defrost)</span>
+      </label>
+    </div>
+    <div id="sec_defrost">
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_def_qty">蒸發器數量</label><div class="field-unit" data-unit="台"><input type="number" id="def_evap_qty" value="2" min="1" step="1" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_def_kw">單台除霜功率</label><div class="field-unit" data-unit="kW"><input type="number" id="def_kw" value="6" min="0" step="0.5" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_def_cyc">每日除霜次數</label><div class="field-unit" data-unit="次/日"><input type="number" id="def_cyc" value="3" min="0" step="1" oninput="calc()"></div></div>
+      </div>
+      <div class="row">
+        <div class="field"><label data-i18n="lbl_def_heat">發熱時間</label><div class="field-unit" data-unit="min"><input type="number" id="def_heat" value="30" min="0" step="5" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_def_drip">滴水時間</label><div class="field-unit" data-unit="min"><input type="number" id="def_drip" value="10" min="0" step="5" oninput="calc()"></div></div>
+        <div class="field"><label data-i18n="lbl_def_loss">熱散失因子</label><input type="number" id="def_loss" value="0.3" min="0.3" max="0.5" step="0.05" oninput="calc()">
+          <span class="hint" data-i18n="hint_def_loss">建議 0.3~0.5</span>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="hint_defrost_comp" style="display:none"></p>
+
+  </div>
+</div>
+
+<!-- Q5 -->
+<div class="card">
+  <div class="card-header" onclick="toggleCard(this)" style="border-left:4px solid var(--q5)">
+    <span class="color-dot" style="background:var(--q5)"></span>
+    <h2 data-i18n="q5_title">Q5 — 雜項熱 (Miscellaneous)</h2>
+    <span class="arrow open">▶</span>
+  </div>
+  <div class="card-body open">
+    <div class="sub-title" data-i18n="sec_people">👷 人員</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_ppl">人數</label><div class="field-unit" data-unit="人"><input type="number" id="ppl" value="2" min="0" step="1" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_ppl_kw">每人散熱</label><div class="field-unit" data-unit="kW"><input type="number" id="ppl_kw" value="0.35" min="0" step="0.01" readonly style="background:#f0f0f0"></div></div>
+      <div class="field"><label data-i18n="lbl_ppl_h">每日工時</label><div class="field-unit" data-unit="h"><input type="number" id="ppl_h" value="8" min="0" step="0.5" oninput="calc()"></div></div>
+    </div>
+    <p class="hint" id="hint_ppl_dynamic"></p>
+    <div class="sub-title" data-i18n="sec_lighting">💡 照明</div>
+    <div class="row">
+      <div class="field"><label data-i18n="lbl_floor_area">地板面積</label><div class="field-unit" data-unit="m²"><input type="number" id="floor_area" step="0.1" readonly style="background:#f0f0f0"></div></div>
+      <div class="field"><label data-i18n="lbl_light_kw">功率密度</label><div class="field-unit" data-unit="kW/m²"><input type="number" id="light_kwpm" value="0.002" min="0" step="0.001" oninput="calc()"></div></div>
+      <div class="field"><label data-i18n="lbl_light_h">每日照明時數</label><div class="field-unit" data-unit="h"><input type="number" id="light_h" value="12" min="0" step="0.5" oninput="calc()"></div></div>
+    </div>
+    <p class="hint" data-i18n="hint_floor">※ 地板面積自動引用基礎設定 L × W，不可手動修改</p>
+  </div>
+</div>
+
+</div><!-- end left -->
+
+<!-- RIGHT: Results Panel -->
+<div class="panel">
+  <div class="card">
+    <div class="card-header" style="background:var(--c-header);color:#fff;cursor:default">
+      <h2 style="color:#fff" data-i18n="result_title">📊 負荷分析結果</h2>
+    </div>
+    <div class="card-body open">
+      <canvas id="donut" width="280" height="280"></canvas>
+      <table class="result-table">
+        <thead><tr><th data-i18n="th_item">項目</th><th>kWh/day</th><th>%</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot" style="background:var(--q1)"></span><span data-i18n="r_q1">Q1 牆體漏熱</span></td><td id="r_q1">-</td><td id="p_q1">-</td></tr>
+          <tr><td><span class="dot" style="background:var(--q2)"></span><span data-i18n="r_q2">Q2 貨物熱</span></td><td id="r_q2">-</td><td id="p_q2">-</td></tr>
+          <tr><td><span class="dot" style="background:var(--q3)"></span><span data-i18n="r_q3">Q3 換氣熱</span></td><td id="r_q3">-</td><td id="p_q3">-</td></tr>
+          <tr><td><span class="dot" style="background:var(--q4)"></span><span data-i18n="r_q4">Q4 設備熱</span></td><td id="r_q4">-</td><td id="p_q4">-</td></tr>
+          <tr><td><span class="dot" style="background:var(--q5)"></span><span data-i18n="r_q5">Q5 雜項熱</span></td><td id="r_q5">-</td><td id="p_q5">-</td></tr>
+          <tr class="result-total"><td data-i18n="adv_total">合計</td><td id="r_total">-</td><td>100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="background:var(--c-header);color:#fff;cursor:default">
+      <h2 style="color:#fff" data-i18n="comp_title">❄️ 壓縮機選型</h2>
+    </div>
+    <div class="card-body open">
+      <div style="display:flex;gap:16px;text-align:center;margin:6px 0 10px">
+        <div style="flex:1">
+          <div class="big-label" data-i18n="lbl_avg_load">平均負荷</div>
+          <div class="big-number" id="r_avg">-</div>
+          <div class="big-sub" id="r_avg_w"></div>
+          <div class="hint" data-i18n="hint_avg">kW (Q_total / 24h)</div>
+        </div>
+        <div style="flex:1">
+          <div class="big-label" data-i18n="lbl_run_load">運轉負荷</div>
+          <div class="big-number" id="r_req">-</div>
+          <div class="big-sub" id="r_req_w"></div>
+          <div class="hint" data-i18n="hint_run">kW (Q_total / t_run)</div>
+        </div>
+      </div>
+      <div style="text-align:center;margin:4px 0 2px;font-size:13px;color:#555" data-i18n="lbl_safety">安全裕度</div>
+      <div class="margin-btns">
+        <button onclick="setMargin(0.10,this)">+10%</button>
+        <button onclick="setMargin(0.15,this)" class="active">+15%</button>
+        <button onclick="setMargin(0.20,this)">+20%</button>
+      </div>
+      <div style="text-align:center;margin:6px 0 2px">
+        <div class="big-label" data-i18n="lbl_comp_cap">建議壓縮機容量</div>
+        <div class="big-number" style="font-size:34px;color:#d14" id="r_final">-</div>
+        <div class="big-sub" id="r_final_w"></div>
+        <div class="hint">kW</div>
+      </div>
+      <div style="text-align:center;margin-top:8px;font-size:12px;color:#999" id="r_peak_note"></div>
+      <div id="blast_mode_indicator" style="display:none;margin:10px auto 4px;max-width:360px;padding:8px 14px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid #f59e0b;font-size:13px;font-weight:600;color:#b45309;text-align:center"></div>
+    </div>
+  </div>
+
+  <!-- HP Estimation -->
+  <div class="card hp-panel">
+    <div class="card-header" style="background:#1976D2;color:#fff;cursor:default">
+      <h2 style="color:#fff" data-i18n="hp_title">🐴 建議設備規格推估</h2>
+    </div>
+    <div class="card-body open" style="text-align:center;padding:16px 12px">
+      <div style="font-size:15px;font-weight:600;color:#1565C0;margin-bottom:8px" data-i18n="hp_range_label">壓縮機總馬力範圍</div>
+      <div id="r_hp_mode_tag" class="hp-mode-tag freezer">冷凍 Freezer</div>
+      <div style="display:flex;justify-content:center;align-items:baseline;gap:16px;margin:8px 0;flex-wrap:wrap">
+        <div style="text-align:center">
+          <div style="font-size:12px;font-weight:600;color:#888" data-i18n="sug_cap_label">建議設備冷量</div>
+          <div id="r_suggested_cap" style="font-size:1.6rem;font-weight:700;color:#1565C0">- kW</div>
+          <div id="r_suggested_cap_note" style="font-size:11px;color:#999"></div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;font-weight:600;color:#888" data-i18n="hp_est_label">估算馬力</div>
+          <div id="r_hp_range" class="hp-range freezer" style="font-size:2.2rem">- ~ - HP</div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:#555;margin-top:8px" id="r_hp_detail"></div>
+      <div id="r_hp_note" style="margin-top:12px;padding:8px 12px;background:rgba(255,255,255,0.7);border-radius:6px;font-size:11px;color:#777;text-align:left;line-height:1.6" data-i18n="hp_note_default">
+        📝 以標準中低溫 R404A 機組為準。實際選型請參考壓縮機性能曲線圖。
+      </div>
+      <div id="r_hp_blast_note" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(245,158,11,0.08);border:1px dashed #f59e0b;border-radius:6px;font-size:11px;color:#92400e;text-align:left;line-height:1.6"></div>
+    </div>
+  </div>
+
+  <!-- Evaporator Selection Advisor -->
+  <div class="card evap-panel">
+    <div class="card-header" style="background:#00897B;color:#fff;cursor:default">
+      <h2 style="color:#fff" data-i18n="evap_title">❄️ 蒸發器選型建議</h2>
+    </div>
+    <div class="card-body open" style="padding:14px 12px">
+      <div class="evap-advice-row" style="margin-bottom:8px">
+        <span class="evap-advice-label" data-i18n="evap_td_label">選型溫差 TD</span>
+        <select id="evap_td_select" onchange="calc()" style="font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid #ccc;background:#fff;font-weight:600">
+          <option value="economy" data-i18n-opt="evap_td_economy">經濟型 (TD=8K)</option>
+          <option value="balanced" selected data-i18n-opt="evap_td_balanced">平衡型 (TD=7K)</option>
+          <option value="fresh" data-i18n-opt="evap_td_fresh">保鮮型 (TD=6K)</option>
+        </select>
+        <span class="evap-range-note" id="evap_td_warning"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="evap_area_label">建議換熱面積 A</span>
+        <span class="evap-advice-value" id="evap_area_val">-</span>
+        <span class="evap-range-note" id="evap_area_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="evap_airflow_label">建議循環風量</span>
+        <span class="evap-advice-value" id="evap_airflow_val">-</span>
+        <span class="evap-range-note" id="evap_airflow_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="evap_fin_label">建議鰭片間距</span>
+        <span class="evap-fin-pitch" id="evap_fin_val">-</span>
+        <span class="evap-range-note" id="evap_fin_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="evap_ach_label">建議換氣次數 (ACH)</span>
+        <span class="evap-advice-value" id="evap_ach_val">-</span>
+        <span class="evap-range-note" id="evap_ach_range"></span>
+      </div>
+
+      <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(0,0,0,0.1)">
+        <div style="font-size:13px;font-weight:700;color:#00695C;margin-bottom:8px" data-i18n="evap_audit_title">🔍 實際型號驗證</div>
+        <div class="evap-audit-row">
+          <label data-i18n="evap_actual_area">實際面積</label>
+          <div class="field-unit" data-unit="m²"><input type="number" id="evap_actual_area" step="0.1" min="0" value="" placeholder="-" oninput="calcEvapAudit()"></div>
+          <span class="evap-audit-badge none" id="evap_area_badge">-</span>
+        </div>
+        <div class="evap-audit-row">
+          <label data-i18n="evap_actual_airflow">實際風量</label>
+          <div class="field-unit" data-unit="m³/h"><input type="number" id="evap_actual_airflow" step="100" min="0" value="" placeholder="-" oninput="calcEvapAudit()"></div>
+          <span class="evap-audit-badge none" id="evap_airflow_badge">-</span>
+        </div>
+      </div>
+      <div id="evap_note" style="margin-top:10px;padding:8px 12px;background:rgba(255,255,255,0.7);border-radius:6px;font-size:11px;color:#777;text-align:left;line-height:1.6" data-i18n="evap_note_default">
+        📝 建議值以目標 TD 與出風溫差 ΔT_air=2.5K 為基準。實際選型請參考蒸發器廠商技術手冊。
+      </div>
+    </div>
+  </div>
+
+  <!-- Condenser Selection Advisor -->
+  <div class="card cond-panel">
+    <div class="card-header" style="background:#E65100;color:#fff;cursor:default">
+      <h2 style="color:#fff" data-i18n="cond_title">🔥 冷凝器選型建議</h2>
+    </div>
+    <div class="card-body open" style="padding:14px 12px">
+      <div class="evap-advice-row" style="margin-bottom:8px">
+        <span class="evap-advice-label" data-i18n="cond_tamb_label">設計環境溫度 T_amb</span>
+        <div class="field-unit" data-unit="°C"><input type="number" id="cond_T_amb" value="35" step="0.5" oninput="calc()" style="width:80px;font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid #ccc;font-weight:600"></div>
+      </div>
+      <div class="evap-advice-row" style="margin-bottom:8px">
+        <span class="evap-advice-label" data-i18n="cond_td_label">冷凝溫差 TD_cond</span>
+        <select id="cond_td_select" onchange="calc()" style="font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid #ccc;background:#fff;font-weight:600">
+          <option value="standard" selected data-i18n-opt="cond_td_standard">標配 (TD=15K)</option>
+          <option value="efficient" data-i18n-opt="cond_td_efficient">省電型 (TD=10K)</option>
+        </select>
+        <span class="evap-range-note" id="cond_td_warning"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="cond_thr_label">建議排熱能力 (THR)</span>
+        <span class="evap-advice-value" id="cond_thr_val">-</span>
+        <span class="evap-range-note" id="cond_thr_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="cond_area_label">建議換熱面積</span>
+        <span class="evap-advice-value" id="cond_area_val">-</span>
+        <span class="evap-range-note" id="cond_area_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="cond_airflow_label">建議冷凝器風量</span>
+        <span class="evap-advice-value" id="cond_airflow_val">-</span>
+        <span class="evap-range-note" id="cond_airflow_range"></span>
+      </div>
+      <div class="evap-advice-row">
+        <span class="evap-advice-label" data-i18n="cond_fin_label">鰭片間距建議</span>
+        <span class="evap-fin-pitch" id="cond_fin_val">2.0 ~ 3.0 mm</span>
+        <span class="evap-range-note" data-i18n="cond_fin_note">冷凝器專用（室外散熱）</span>
+      </div>
+      <div id="cond_warning" style="display:none;margin-top:10px;padding:8px 12px;background:rgba(230,81,0,0.08);border:1px solid #E65100;border-radius:6px;font-size:12px;color:#BF360C;line-height:1.6;font-weight:600"></div>
+      <div id="cond_note" style="margin-top:10px;padding:8px 12px;background:rgba(255,255,255,0.7);border-radius:6px;font-size:11px;color:#777;text-align:left;line-height:1.6" data-i18n="cond_note_default">
+        📝 以氣冷式鰭片管冷凝器為基準 (K=30 W/m²·K)。實際選型請參考冷凝器廠商技術手冊。
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</div><!-- end container -->
+<div class="print-footer">Generated by Shinn | Refrig-Calc Pro | <span id="print_date"></span></div>
+<script>
+
+// ==========================================
+// 🌐 i18n Language Database
+// ==========================================
+const LANG_DB = {
+  zh: {
+    app_title: '🧊 冷凍空調冷量需求計算機',
+    version_tag: 'v3.0',
+    btn_save_project: '💾 儲存專案', btn_load_project: '📂 載入專案',
+    btn_reset: '🔄 重設',
+    btn_settings: '⚙️ 數據管理',
+    btn_print: '🖨️ 列印',
+    lang_label: '繁中',
+    q1_title: 'Q1 — 牆體漏熱 (Transmission Load)',
+    q1_adv_notice: '⚠️ 已啟用詳細結構模式，Q1 數值由進階模組計算',
+    sec_dimensions: '庫體維度',
+    lbl_length: '長 L', lbl_width: '寬 W', lbl_height: '高 H',
+    sec_env: '環境參數',
+    lbl_t_ext: '外部最高溫 T_ext', lbl_t_int: '庫內目標溫 T_int',
+    sec_panel: '🏭 庫板選擇',
+    lbl_vendor: '廠商 (Vendor)', lbl_material: '材質 (Material)', lbl_thickness: '厚度 (Thickness)',
+    sec_insulation: '隔熱性能',
+    lbl_d_mm: '庫板厚度 d', lbl_k_val: '熱傳導率 k', lbl_K_display: 'K 值', lbl_A_display: '總表面積 A',
+    sec_runtime: '運轉基準', lbl_t_run: '每日運轉小時 t_run',
+    adv_title: '📐 進階結構計算 (Advanced Structure)',
+    adv_toggle: '📐 啟用詳細結構計算 (Advanced Structure Mode)',
+    adv_face: '面', adv_panel: '庫板', adv_area: '面積', adv_thick: '厚度',
+    adv_k_conduct: 'k', adv_K_overall: 'K', adv_dt: 'ΔT', adv_load: '負荷',
+    adv_total: '合計', adv_sync: '同步 Q1', adv_custom: '自訂 (Custom)',
+    face_east: '東牆 (East)', face_west: '西牆 (West)', face_south: '南牆 (South)',
+    face_north: '北牆 (North)', face_ceil: '天花板 (Ceiling)', face_floor: '地板 (Floor)',
+    q2_title: 'Q2 — 貨物熱 (Product Load)',
+    sec_product: '🧬 貨品選擇 (Product Selection)',
+    lbl_product_cat: '貨品類別', lbl_product_item: '貨品名稱',
+    placeholder_select_cat: '— 請選擇類別 —', placeholder_select_item: '— 請先選類別 —',
+    sec_mass_est: '📦 進貨量估算 (Mass Estimation)',
+    lbl_bulk_density: '堆裝密度', lbl_space_util: '空間利用率', lbl_daily_pct: '每日進貨比例',
+    btn_auto_est: '🔢 自動估算',
+    sec_temp_boundary: '🌡️ 溫度邊界 (Temperature Boundary)',
+    lbl_t_start: '入庫溫度 T_start', lbl_t_target: '目標溫度 T_target', lbl_t_freeze: '凍結點 T_freeze',
+    sec_cargo_params: '⚖️ 貨物參數',
+    lbl_mass: '貨物質量 m', lbl_t_pull: '拉溫時間 t_pull', lbl_batches: '每日批次',
+    lbl_blast_mode: '⚡ 快速降溫模式 (Blast Mode)',
+    blast_hint: '已啟用性能優先模式，將根據拉溫時間 (t_pull) 校核設備功率。',
+    blast_active: '⚡ 拉溫主導',
+    stage1_title: 'Stage 1：凍結前顯熱 (Pre-freeze Sensible)',
+    stage2_title: 'Stage 2：結冰潛熱 (Latent Heat)',
+    stage3_title: 'Stage 3：凍結後顯熱 (Post-freeze Sensible)',
+    lbl_cp1: '比熱 Cp1', lbl_latent: '潛熱 h_latent', lbl_cp2: '比熱 Cp2',
+    hint_s1_below: '入庫溫度已低於凍結點，跳過凍前顯熱',
+    hint_s2_below: '入庫溫度已低於凍結點，跳過潛熱計算',
+    hint_s2_above: '目標溫度高於凍結點，無需潛熱計算',
+    hint_s3_above: '目標溫度高於凍結點，無需凍後顯熱',
+    hint_s3_frozen: '📦 產品已凍結，僅計算 Cp2 × (T_start → T_target)',
+    q3_title: 'Q3 — 換氣熱 (Infiltration Load)',
+    sec_q3_basic: '📐 基礎參數',
+    lbl_volume: '庫內體積 V', lbl_n_air: '每日換氣次數 n', lbl_rho_air: '空氣密度 ρ',
+    sec_h_out: '🌡️ 外部焓值 h_outside',
+    lbl_h_out_sel: '工況選擇', lbl_h_out_val: 'h_outside 數值',
+    sec_h_in: '❄️ 庫內焓值 h_inside',
+    lbl_h_in_sel: '工況選擇', lbl_h_in_val: 'h_inside 數值',
+    sec_q3_result: '📊 計算結果',
+    lbl_dh: '焓差 Δh = h_out − h_in',
+    ante_room_label: '有前室 (Ante Room) — 自動切換外部焓值為緩衝間條件',
+    q3_formula: '※ 公式: Q3 = V × n × Δh × ρ / 3600 (kWh/day)',
+    q4_title: 'Q4 — 設備熱 (Internal Equipment)',
+    sec_fan: '🌀 蒸發器風扇 (Evaporator Fans) — 必選',
+    fan_simple: '簡易估算', fan_precise: '精準計算',
+    fan_simple_tooltip: '初步估算使用，精準標書建議切換至精準模式',
+    lbl_fan_simple_kw: '庫體體積估算功率', lbl_fan_simple_h: '每日運作時數',
+    lbl_fan_spec: '風扇規格', lbl_fan_custom_kw: '自訂單台功率',
+    lbl_fan_qty: '總風扇數量', lbl_fan_h: '每日運作時數',
+    sec_forklift: '🚜 叉車 (Forklift)',
+    lbl_fork_spec: '規格', lbl_fork_kw: '散熱功率', lbl_fork_qty: '叉車數量 (Units)', lbl_fork_h: '每日作業時數',
+    sec_conveyor: '📦 傳送帶 / 其他器械 (Conveyor / Other)',
+    lbl_conv_kw: '功率', lbl_conv_h: '每日運作時數',
+    sec_defrost: '🔥 除霜 (Defrost)',
+    lbl_def_qty: '蒸發器數量', lbl_def_kw: '單台除霜功率', lbl_def_cyc: '每日除霜次數',
+    lbl_def_heat: '發熱時間', lbl_def_drip: '滴水時間', lbl_def_loss: '熱散失因子',
+    hint_def_loss: '建議 0.3~0.5',
+    q5_title: 'Q5 — 雜項熱 (Miscellaneous)',
+    sec_people: '👷 人員',
+    lbl_ppl: '人數', lbl_ppl_kw: '每人散熱', lbl_ppl_h: '每日工時',
+    hint_ppl: '※ 人員散熱量 0.35 kW 為低溫環境標準值（溫差大，體表顯熱與潛熱散失顯著）',
+    lbl_solar: '☀️ 太陽輻射補償 — 室外/屋頂 ΔT +3K (Solar Radiation Correction)',
+    hint_solar: '※ 已啟用：簡易模式 ΔT +3K；進階模式自動補償天花板，外牆請手動調整 ΔT',
+    ach_suggest_prefix: '💡 建議換氣次數 (依庫體體積): ',
+    ach_suggest_suffix: ' 次/天（冷凍庫偏低，冷藏庫偏高）',
+    defrost_comp_hint: '❄️ 冷凍庫自動加計 5% 除霜熱量補償 (Q4 × 1.05)',
+    ppl_hint_chiller: '※ 冷藏庫 (>0°C)：人員散熱 {W}W — 溫差較小，散熱量較低',
+    ppl_hint_mid: '※ 低溫庫 (0~-18°C)：人員散熱 {W}W — 標準低溫環境值',
+    ppl_hint_freezer: '※ 深冷凍庫 (≤-18°C)：人員散熱 {W}W — 極端溫差，散熱量最高',
+    sec_lighting: '💡 照明',
+    lbl_floor_area: '地板面積', lbl_light_kw: '功率密度', lbl_light_h: '每日照明時數',
+    hint_floor: '※ 地板面積自動引用基礎設定 L × W，不可手動修改',
+    result_title: '📊 負荷分析結果',
+    th_item: '項目',
+    r_q1: 'Q1 牆體漏熱', r_q2: 'Q2 貨物熱', r_q3: 'Q3 換氣熱', r_q4: 'Q4 設備熱', r_q5: 'Q5 雜項熱',
+    r_total: '合計',
+    comp_title: '❄️ 壓縮機選型',
+    lbl_avg_load: '平均負荷', lbl_run_load: '運轉負荷',
+    hint_avg: 'kW (Q_total / 24h)', hint_run: 'kW (Q_total / t_run)',
+    lbl_safety: '安全裕度', lbl_comp_cap: '建議壓縮機容量',
+    peak_note_prefix: '⚡ Q2 尖峰拉溫負荷:',
+    peak_note_suffix: '內',
+    hp_title: '🐴 建議設備規格推估',
+    hp_range_label: '壓縮機總馬力範圍',
+    sug_cap_label: '建議設備冷量', hp_est_label: '估算馬力',
+    sug_cap_note_freezer: 'Q_final × 1.15（冷凍庫 +15% 安全係數）',
+    sug_cap_note_chiller: 'Q_final × 1.10（冷藏庫 +10% 安全係數）',
+    hp_detect_prefix: '偵測為【', hp_detect_suffix: '】工況，COP=', hp_detect_basis: '',
+    hp_freezer: '冷凍 Freezer', hp_chiller: '冷藏 Chiller',
+    hp_note_freezer: '📝 以標準中低溫 R404A 機組為準（蒸發溫度 ≈ -25°C，Bitzer 活塞機參考基準）',
+    hp_note_chiller: '📝 以中高溫 R404A/R134a 機組為準（蒸發溫度 ≈ -5°C，COP 較高）',
+    hp_note_default: '📝 以標準中低溫 R404A 機組為準。實際選型請參考壓縮機性能曲線圖。',
+    evap_title: '❄️ 蒸發器選型建議',
+    evap_area_label: '建議換熱面積 A',
+    evap_airflow_label: '建議循環風量',
+    evap_fin_label: '建議鰭片間距',
+    evap_audit_title: '🔍 實際型號驗證',
+    evap_actual_area: '實際面積',
+    evap_actual_airflow: '實際風量',
+    evap_ach_label: '建議換氣次數 (ACH)',
+    evap_ach_unit: '次/h',
+    evap_ach_note_freezer: '冷凍庫：降低風扇帶入熱量 (Q4)',
+    evap_ach_note_chiller: '冷藏庫：確保溫度均勻防局部結冰',
+    evap_ach_low: '風量偏低，注意循環死角',
+    evap_ach_optimal: '風量適中，循環良好',
+    evap_ach_high: '風速過高，注意貨物乾耗',
+    evap_fin_note_deepfreeze: '超低溫：大間距防嚴重結霜',
+    evap_fin_note_freezer: '大間距防結霜堵塞',
+    evap_fin_note_chiller: '小間距提升換熱效率',
+    evap_td_label: '選型溫差 TD',
+    evap_td_economy: '經濟型 (TD=8K)',
+    evap_td_balanced: '平衡型 (TD=7K)',
+    evap_td_fresh: '保鮮型 (TD=6K)',
+    evap_td_warn_economy: '⚠️ 需注意結霜頻率與水分流失',
+    evap_note_default: '📝 Freezer: K=18, TD依選型, ΔT_air=3K | Chiller: K=22, TD依選型, ΔT_air=2K。依據標準鰭片效率計算，已考量經濟成本。',
+    blast_mode_perf: '⚡ 選型基準：拉溫性能優先',
+    hp_blast_note: '📋 註：選型已考慮日熱平衡 (Q_total) 與拉溫峰值 (Q2_peak) 之最大值，確保設備具備足夠降溫能力。',
+    cond_title: '🔥 冷凝器選型建議',
+    cond_tamb_label: '設計環境溫度 T_amb',
+    cond_td_label: '冷凝溫差 TD_cond',
+    cond_td_standard: '標配 (TD=15K)',
+    cond_td_efficient: '省電型 (TD=10K)',
+    cond_thr_label: '建議排熱能力 (THR)',
+    cond_area_label: '建議換熱面積',
+    cond_airflow_label: '建議冷凝器風量',
+    cond_fin_label: '鰭片間距建議',
+    cond_fin_note: '冷凝器專用（室外散熱）',
+    cond_note_default: '📝 以氣冷式鰭片管冷凝器為基準 (K=30 W/m²·K)。實際選型請參考冷凝器廠商技術手冊。',
+    cond_high_amb_warn: '⚠️ 環境溫度超過 38°C，建議將 TD_cond 設為 10K（省電型），加大冷凝器規格以防止高壓跳機。',
+    cond_airflow_note_param: '空氣溫升 ΔT=7K, ρ=1.2 kg/m³',
+    evap_pass: '✅ 規格匹配',
+    evap_fail: '⚠️ 規格偏低',
+    dm_title: '數據管理中心', dm_save: '儲存並關閉', dm_restore: '恢復預設值',
+    dm_export: '📤 匯出 JSON', dm_import: '📥 匯入 JSON',
+    dm_confirm_restore: '確定要恢復所有預設值嗎？自訂資料將被清除。',
+    dm_import_success: '匯入成功！已載入',
+    dm_import_fail: '匯入失敗：檔案格式不正確。',
+    dm_tab_panel: '庫板參數', dm_tab_bulk: '堆裝密度', dm_tab_product: '貨品熱力學',
+    dm_tab_air: '空氣密度表', dm_tab_hout: '外焓預設', dm_tab_hin: '內焓預設',
+    confirm_reset: '確定要重置所有輸入嗎？',
+    proj_loaded: '專案已成功載入！', proj_load_error: '載入失敗：檔案格式不正確',
+    chart_no_data: '無數據',
+    est_prefix: '庫容',
+    fan_hint_vol: '體積', fan_hint_range: '區間', fan_hint_est: '預估',
+    fork_ton: '噸',
+    print_title: '冷凍空調冷量需求計算書',
+  },
+  en: {
+    app_title: '🧊 Refrigeration Load Calculator',
+    version_tag: 'v3.0',
+    btn_save_project: '💾 Save Project', btn_load_project: '📂 Load Project',
+    btn_reset: '🔄 Reset',
+    btn_settings: '⚙️ Settings',
+    btn_print: '🖨️ Print',
+    lang_label: 'EN',
+    q1_title: 'Q1 — Transmission Load',
+    q1_adv_notice: '⚠️ Advanced Structure Mode enabled, Q1 calculated by advanced module',
+    sec_dimensions: 'Room Dimensions',
+    lbl_length: 'Length L', lbl_width: 'Width W', lbl_height: 'Height H',
+    sec_env: 'Environmental Parameters',
+    lbl_t_ext: 'Max External Temp T_ext', lbl_t_int: 'Target Internal Temp T_int',
+    sec_panel: '🏭 Panel Selection',
+    lbl_vendor: 'Vendor', lbl_material: 'Material', lbl_thickness: 'Thickness',
+    sec_insulation: 'Insulation Performance',
+    lbl_d_mm: 'Panel Thickness d', lbl_k_val: 'Thermal Conductivity k', lbl_K_display: 'K Value', lbl_A_display: 'Total Surface Area A',
+    sec_runtime: 'Operating Basis', lbl_t_run: 'Daily Operating Hours t_run',
+    adv_title: '📐 Advanced Structure Calculation',
+    adv_toggle: '📐 Enable Advanced Structure Mode',
+    adv_face: 'Face', adv_panel: 'Panel', adv_area: 'Area', adv_thick: 'Thickness',
+    adv_k_conduct: 'k', adv_K_overall: 'K', adv_dt: 'ΔT', adv_load: 'Load',
+    adv_total: 'Total', adv_sync: 'Sync Q1', adv_custom: 'Custom',
+    face_east: 'East Wall', face_west: 'West Wall', face_south: 'South Wall',
+    face_north: 'North Wall', face_ceil: 'Ceiling', face_floor: 'Floor',
+    q2_title: 'Q2 — Product Load',
+    sec_product: '🧬 Product Selection',
+    lbl_product_cat: 'Category', lbl_product_item: 'Product',
+    placeholder_select_cat: '— Select Category —', placeholder_select_item: '— Select Category First —',
+    sec_mass_est: '📦 Mass Estimation',
+    lbl_bulk_density: 'Bulk Density', lbl_space_util: 'Space Utilization', lbl_daily_pct: 'Daily Incoming %',
+    btn_auto_est: '🔢 Auto Estimate',
+    sec_temp_boundary: '🌡️ Temperature Boundary',
+    lbl_t_start: 'Inlet Temp T_start', lbl_t_target: 'Target Temp T_target', lbl_t_freeze: 'Freeze Point T_freeze',
+    sec_cargo_params: '⚖️ Product Parameters',
+    lbl_mass: 'Mass m', lbl_t_pull: 'Pull-down Time t_pull', lbl_batches: 'Daily Batches',
+    lbl_blast_mode: '⚡ Blast Mode (Pull-down Priority)',
+    blast_hint: 'Performance-first mode enabled. Equipment sizing based on pull-down time.',
+    blast_active: '⚡ Blast Priority',
+    stage1_title: 'Stage 1: Pre-freeze Sensible Heat',
+    stage2_title: 'Stage 2: Latent Heat of Freezing',
+    stage3_title: 'Stage 3: Post-freeze Sensible Heat',
+    lbl_cp1: 'Specific Heat Cp1', lbl_latent: 'Latent Heat h_latent', lbl_cp2: 'Specific Heat Cp2',
+    hint_s1_below: 'Inlet temp below freeze point, skipping pre-freeze sensible heat',
+    hint_s2_below: 'Inlet temp below freeze point, skipping latent heat',
+    hint_s2_above: 'Target temp above freeze point, no latent heat needed',
+    hint_s3_above: 'Target temp above freeze point, no post-freeze sensible heat',
+    hint_s3_frozen: '📦 Product already frozen — using Cp2 × (T_start → T_target) only',
+    q3_title: 'Q3 — Infiltration Load',
+    sec_q3_basic: '📐 Basic Parameters',
+    lbl_volume: 'Internal Volume V', lbl_n_air: 'Daily Air Changes n', lbl_rho_air: 'Air Density ρ',
+    sec_h_out: '🌡️ Outside Enthalpy h_outside',
+    lbl_h_out_sel: 'Condition', lbl_h_out_val: 'h_outside Value',
+    sec_h_in: '❄️ Inside Enthalpy h_inside',
+    lbl_h_in_sel: 'Condition', lbl_h_in_val: 'h_inside Value',
+    sec_q3_result: '📊 Calculation Results',
+    lbl_dh: 'Enthalpy Diff Δh = h_out − h_in',
+    ante_room_label: 'Ante Room — Auto-switch to buffer zone enthalpy',
+    q3_formula: '※ Formula: Q3 = V × n × Δh × ρ / 3600 (kWh/day)',
+    q4_title: 'Q4 — Internal Equipment Load',
+    sec_fan: '🌀 Evaporator Fans — Required',
+    fan_simple: 'Simple Estimate', fan_precise: 'Precise Calculation',
+    fan_simple_tooltip: 'For preliminary estimate. Switch to precise mode for tender documents.',
+    lbl_fan_simple_kw: 'Volume-based Est. Power', lbl_fan_simple_h: 'Daily Operating Hours',
+    lbl_fan_spec: 'Fan Specification', lbl_fan_custom_kw: 'Custom Unit Power',
+    lbl_fan_qty: 'Total Fan Count', lbl_fan_h: 'Daily Operating Hours',
+    sec_forklift: '🚜 Forklift',
+    lbl_fork_spec: 'Specification', lbl_fork_kw: 'Heat Dissipation', lbl_fork_qty: 'Forklift Count', lbl_fork_h: 'Daily Operating Hours',
+    sec_conveyor: '📦 Conveyor / Other Equipment',
+    lbl_conv_kw: 'Power', lbl_conv_h: 'Daily Operating Hours',
+    sec_defrost: '🔥 Defrost',
+    lbl_def_qty: 'Evaporator Count', lbl_def_kw: 'Defrost Power per Unit', lbl_def_cyc: 'Daily Defrost Cycles',
+    lbl_def_heat: 'Heating Time', lbl_def_drip: 'Drip Time', lbl_def_loss: 'Heat Loss Factor',
+    hint_def_loss: 'Recommended 0.3~0.5',
+    q5_title: 'Q5 — Miscellaneous Load',
+    sec_people: '👷 Personnel',
+    lbl_ppl: 'Count', lbl_ppl_kw: 'Heat per Person', lbl_ppl_h: 'Daily Work Hours',
+    hint_ppl: '※ 0.35 kW/person is standard for low-temp environments (high ΔT, significant sensible & latent body heat)',
+    lbl_solar: '☀️ Solar Radiation Correction — Outdoor/Roof ΔT +3K',
+    hint_solar: '※ Enabled: Simple mode ΔT +3K; Advanced mode auto-corrects ceiling, adjust outdoor walls manually',
+    ach_suggest_prefix: '💡 Suggested ACH (based on volume): ',
+    ach_suggest_suffix: ' changes/day (lower for freezer, higher for chiller)',
+    defrost_comp_hint: '❄️ Freezer mode: +5% defrost heat compensation applied (Q4 × 1.05)',
+    ppl_hint_chiller: '※ Chiller (>0°C): Person heat {W}W — lower metabolic heat at mild temp difference',
+    ppl_hint_mid: '※ Cold storage (0~-18°C): Person heat {W}W — standard low-temp value',
+    ppl_hint_freezer: '※ Deep freezer (≤-18°C): Person heat {W}W — maximum metabolic heat at extreme cold',
+    sec_lighting: '💡 Lighting',
+    lbl_floor_area: 'Floor Area', lbl_light_kw: 'Power Density', lbl_light_h: 'Daily Lighting Hours',
+    hint_floor: '※ Floor area auto-syncs from L × W, not editable',
+    result_title: '📊 Load Analysis Results',
+    th_item: 'Item',
+    r_q1: 'Q1 Transmission', r_q2: 'Q2 Product', r_q3: 'Q3 Infiltration', r_q4: 'Q4 Equipment', r_q5: 'Q5 Miscellaneous',
+    r_total: 'Total',
+    comp_title: '❄️ Compressor Selection',
+    lbl_avg_load: 'Average Load', lbl_run_load: 'Operating Load',
+    hint_avg: 'kW (Q_total / 24h)', hint_run: 'kW (Q_total / t_run)',
+    lbl_safety: 'Safety Margin', lbl_comp_cap: 'Recommended Compressor Capacity',
+    peak_note_prefix: '⚡ Q2 Peak Pull-down Load:',
+    peak_note_suffix: 'window',
+    hp_title: '🐴 Equipment Specification Estimate',
+    hp_range_label: 'Total Compressor HP Range',
+    sug_cap_label: 'Suggested Capacity', hp_est_label: 'Estimated HP',
+    sug_cap_note_freezer: 'Q_final × 1.15 (Freezer +15% safety)',
+    sug_cap_note_chiller: 'Q_final × 1.10 (Chiller +10% safety)',
+    hp_detect_prefix: 'Detected:【', hp_detect_suffix: '】mode, COP=', hp_detect_basis: '',
+    hp_freezer: 'Freezer', hp_chiller: 'Chiller',
+    hp_note_freezer: '📝 Based on standard R404A low-temp unit (evap ≈ -25°C, Bitzer reciprocating reference)',
+    hp_note_chiller: '📝 Based on R404A/R134a mid-temp unit (evap ≈ -5°C, higher COP)',
+    hp_note_default: '📝 Based on standard R404A unit. Refer to compressor performance curves for final selection.',
+    evap_title: '❄️ Evaporator Selection Advisor',
+    evap_area_label: 'Suggested Surface Area A',
+    evap_airflow_label: 'Suggested Airflow',
+    evap_fin_label: 'Suggested Fin Pitch',
+    evap_audit_title: '🔍 Selection Auditor',
+    evap_actual_area: 'Actual Area',
+    evap_actual_airflow: 'Actual Airflow',
+    evap_ach_label: 'Suggested Air Changes (ACH)',
+    evap_ach_unit: 'ACH',
+    evap_ach_note_freezer: 'Freezer: reduce fan heat gain (Q4)',
+    evap_ach_note_chiller: 'Chiller: ensure uniform temp distribution',
+    evap_ach_low: 'Low airflow, check for dead zones',
+    evap_ach_optimal: 'Optimal airflow, good circulation',
+    evap_ach_high: 'High airflow, watch product dehydration',
+    evap_fin_note_deepfreeze: 'Ultra-low temp: wide pitch prevents heavy frost',
+    evap_fin_note_freezer: 'Wide pitch prevents frost blockage',
+    evap_fin_note_chiller: 'Narrow pitch improves heat transfer',
+    evap_td_economy: 'Economy (TD=8K)',
+    evap_td_balanced: 'Balanced (TD=7K)',
+    evap_td_fresh: 'Premium (TD=6K)',
+    evap_td_label: 'Selection TD',
+    evap_td_warn_economy: '⚠️ Watch frost frequency & moisture loss',
+    evap_note_default: '📝 Freezer: K=18, TD per selection, ΔT_air=3K | Chiller: K=22, TD per selection, ΔT_air=2K. Based on standard fin efficiency, cost-optimized.',
+    blast_mode_perf: '⚡ Selection Basis: Pull-down Performance Priority',
+    hp_blast_note: '📋 Note: Selection considers the maximum of daily heat balance (Q_total) and pull-down peak (Q2_peak) to ensure adequate cooling capacity.',
+    cond_title: '🔥 Condenser Selection Advisor',
+    cond_tamb_label: 'Design Ambient Temp T_amb',
+    cond_td_label: 'Condensing TD',
+    cond_td_standard: 'Standard (TD=15K)',
+    cond_td_efficient: 'Energy-saving (TD=10K)',
+    cond_thr_label: 'Total Heat Rejection (THR)',
+    cond_area_label: 'Suggested Surface Area',
+    cond_airflow_label: 'Suggested Condenser Airflow',
+    cond_fin_label: 'Fin Pitch Recommendation',
+    cond_fin_note: 'Condenser-specific (outdoor heat rejection)',
+    cond_note_default: '📝 Based on air-cooled finned tube condenser (K=30 W/m²·K). Refer to condenser manufacturer specs for actual selection.',
+    cond_high_amb_warn: '⚠️ Ambient temp exceeds 38°C. Recommend TD_cond = 10K (energy-saving) to upsize condenser and prevent high-pressure trip.',
+    cond_airflow_note_param: 'Air temp rise ΔT=7K, ρ=1.2 kg/m³',
+    evap_pass: '✅ Pass',
+    evap_fail: '⚠️ Undersized',
+    dm_title: 'Data Management Center', dm_save: 'Save & Close', dm_restore: 'Restore Defaults',
+    dm_export: '📤 Export JSON', dm_import: '📥 Import JSON',
+    dm_confirm_restore: 'Restore all defaults? Custom data will be erased.',
+    dm_import_success: 'Import successful! Loaded',
+    dm_import_fail: 'Import failed: Invalid file format.',
+    dm_tab_panel: 'Panel Parameters', dm_tab_bulk: 'Bulk Density', dm_tab_product: 'Product Thermodynamics',
+    dm_tab_air: 'Air Density Table', dm_tab_hout: 'Outside Enthalpy', dm_tab_hin: 'Inside Enthalpy',
+    confirm_reset: 'Reset all inputs to defaults?',
+    proj_loaded: 'Project loaded successfully!', proj_load_error: 'Load failed: invalid file format',
+    chart_no_data: 'No Data',
+    est_prefix: 'Capacity',
+    fan_hint_vol: 'Volume', fan_hint_range: 'Range', fan_hint_est: 'Est.',
+    fork_ton: 'ton',
+    print_title: 'Refrigeration Load Calculation Report',
+  }
+};
+let currentLang = 'zh';
+function t(key){ return (LANG_DB[currentLang] && LANG_DB[currentLang][key]) || (LANG_DB.zh[key]) || key; }
+
+const CATEGORY_I18N = {
+  '海鮮': 'Seafood', '肉類': 'Meat', '蔬菜': 'Vegetables',
+  '水果': 'Fruits', '其他': 'Others'
+};
+
+// ==========================================
+// 🏭 庫板資料庫 (Panel Database)
+// 可在此添加新廠商與參數
+// 格式: { vendor, material, thicknesses: [{mm, k}] }
+// ==========================================
+let PANEL_DB = [
+  {
+    vendor: 'UR Panel',
+    materials: [
+      {
+        material: 'PIR',
+        thicknesses: [
+          { mm: 75, k: 0.02035 },
+          { mm: 100, k: 0.02035 },
+          { mm: 125, k: 0.02035 },
+          { mm: 150, k: 0.02035 }
+        ]
+      }
+    ]
+  }
+  // 在此添加更多廠商...
+];
+
+// ==========================================
+// 📦 貨物堆裝密度資料庫 (Bulk Density Database)
+// 格式: { name, density (kg/m³) }
+// ==========================================
+let BULK_DENSITY_DB = [
+  { name: '凍肉箱裝', name_en: 'Frozen Meat (boxed)', density: 275 },
+  { name: '凍肉掛肉', name_en: 'Frozen Meat (hanging)', density: 200 },
+  { name: '鮮肉掛肉', name_en: 'Fresh Meat (hanging)', density: 175 },
+  { name: '鮮蛋', name_en: 'Fresh Eggs', density: 250 },
+  { name: '凍魚蝦箱裝', name_en: 'Frozen Fish/Shrimp (boxed)', density: 300 },
+  { name: '散裝凍魚', name_en: 'Loose Frozen Fish', density: 275 },
+  { name: '蘋果/梨子', name_en: 'Apples/Pears', density: 230 },
+  { name: '橘子箱裝', name_en: 'Oranges (boxed)', density: 250 },
+  { name: '葡萄箱裝', name_en: 'Grapes (boxed)', density: 230 },
+  { name: '白菜/青菜', name_en: 'Cabbage/Greens', density: 200 },
+  { name: '馬鈴薯/洋蔥', name_en: 'Potatoes/Onions', density: 325 },
+  { name: '奶油/奶酪', name_en: 'Butter/Cheese', density: 450 },
+  { name: '冰淇淋', name_en: 'Ice Cream', density: 230 },
+  { name: '藥品/疫苗', name_en: 'Medicine/Vaccines', density: 175 }
+];
+
+// ==========================================
+// 🧬 貨品熱力學參數資料庫 (Product Thermodynamics Database)
+// Cp1: 凍結前比熱 (kJ/kg·K), Cp2: 凍結後比熱 (kJ/kg·K)
+// L: 潛熱 (kJ/kg), Tfreeze: 凍結點 (°C)
+// null = 不適用 (例如水果通常不凍結)
+// ==========================================
+let PRODUCT_DB = {
+  '海鮮': [
+    { name: '一般魚', name_en: 'General Fish', Cp1: 3.6, Cp2: 1.97, L: 270, Tfreeze: -2.2 },
+    { name: '低脂魚', name_en: 'Lean Fish', Cp1: 3.8, Cp2: 2.0, L: 265, Tfreeze: -1.0 },
+    { name: '中脂魚', name_en: 'Medium-fat Fish', Cp1: 3.5, Cp2: 1.8, L: 240, Tfreeze: -1.5 },
+    { name: '高脂魚', name_en: 'Fatty Fish', Cp1: 3.2, Cp2: 1.6, L: 200, Tfreeze: -2.0 },
+    { name: '甲殼類', name_en: 'Crustaceans', Cp1: 3.5, Cp2: 1.9, L: 250, Tfreeze: -2.2 },
+    { name: '貝殼類', name_en: 'Shellfish', Cp1: 3.7, Cp2: 2.0, L: 275, Tfreeze: -2.5 }
+  ],
+  '肉類': [
+    { name: '雞肉', name_en: 'Chicken', Cp1: 3.32, Cp2: 1.77, L: 247, Tfreeze: -2.8 },
+    { name: '豬肉', name_en: 'Pork', Cp1: 2.85, Cp2: 1.59, L: 185, Tfreeze: -2.2 },
+    { name: '牛肉', name_en: 'Beef', Cp1: 3.52, Cp2: 1.88, L: 249, Tfreeze: -1.1 }
+  ],
+  '蔬菜': [
+    { name: '一般蔬菜', name_en: 'General Vegetables', Cp1: 3.7, Cp2: 1.9, L: 300, Tfreeze: -0.6 },
+    { name: '洋蔥', name_en: 'Onions', Cp1: 3.8, Cp2: 1.9, L: 285, Tfreeze: -1.0 },
+    { name: '馬鈴薯', name_en: 'Potatoes', Cp1: 3.52, Cp2: 1.83, L: 260, Tfreeze: -0.6 }
+  ],
+  '水果': [
+    { name: '蘋果', name_en: 'Apples', Cp1: 3.8, Cp2: null, L: 280, Tfreeze: null },
+    { name: '葡萄', name_en: 'Grapes', Cp1: 3.6, Cp2: null, L: 250, Tfreeze: null },
+    { name: '草莓', name_en: 'Strawberries', Cp1: 3.9, Cp2: null, L: 310, Tfreeze: null },
+    { name: '香蕉', name_en: 'Bananas', Cp1: 3.4, Cp2: null, L: 238, Tfreeze: null },
+    { name: '橘子', name_en: 'Oranges', Cp1: 3.8, Cp2: null, L: 280, Tfreeze: null },
+    { name: '芒果', name_en: 'Mangoes', Cp1: 3.4, Cp2: null, L: 240, Tfreeze: -1.0 },
+    { name: '藍莓', name_en: 'Blueberries', Cp1: 3.7, Cp2: null, L: 290, Tfreeze: -1.3 }
+  ],
+  '其他': [
+    { name: '鹹魚', name_en: 'Salted Fish', Cp1: 2.5, Cp2: 1.5, L: 100, Tfreeze: -5.0 },
+    { name: '冰淇淋', name_en: 'Ice Cream', Cp1: 3.1, Cp2: 1.6, L: 230, Tfreeze: -5.0 },
+    { name: '乳製品', name_en: 'Dairy', Cp1: 3.93, Cp2: 2.05, L: 200, Tfreeze: -0.5 },
+    { name: '奶油', name_en: 'Butter', Cp1: 2.1, Cp2: 1.4, L: 80, Tfreeze: -0.5 },
+    { name: '疫苗', name_en: 'Vaccines', Cp1: 4.0, Cp2: null, L: null, Tfreeze: null }
+  ]
+};
+
+// ==========================================
+// 🌡️ 空氣密度查找表 (Air Density Lookup)
+// 溫度 (°C) → 密度 (kg/m³), 使用線性插值
+// ==========================================
+let AIR_DENSITY_TABLE = [
+  { t: -35, rho: 1.484 },
+  { t: -25, rho: 1.423 },
+  { t: -18, rho: 1.385 },
+  { t: -10, rho: 1.341 },
+  { t:   0, rho: 1.293 },
+  { t:  10, rho: 1.247 },
+  { t:  20, rho: 1.204 },
+  { t:  35, rho: 1.146 }
+];
+
+// ==========================================
+// 💨 焓值預設工況資料庫 (Enthalpy Presets)
+// ==========================================
+let H_OUTSIDE_PRESETS = [
+  { label: '極端酷熱 (34°C, 75% RH)', label_en: 'Extreme Heat (34°C, 75% RH)', value: 98.5 },
+  { label: '🇲🇾 馬來西亞典型白晝 (32°C, 85% RH) — 標準設計基準', label_en: '🇲🇾 Malaysia Typical Daytime (32°C, 85% RH) — Standard Design', value: 102.3 },
+  { label: '雨後/清晨 (26°C, 95% RH)', label_en: 'Post-rain/Morning (26°C, 95% RH)', value: 77.5 },
+  { label: '緩衝間 Ante Room (20°C, 70% RH)', label_en: 'Ante Room (20°C, 70% RH)', value: 46.8 },
+  { label: '緩衝間 Ante Room (12°C, 60% RH)', label_en: 'Ante Room (12°C, 60% RH)', value: 25.0 },
+  { label: '自訂 (Custom)', label_en: 'Custom', value: null }
+];
+
+let H_INSIDE_PRESETS = [
+  { label: 'Chiller (2°C, 90% RH)', label_en: 'Chiller (2°C, 90% RH)', value: 11.2 },
+  { label: 'Chiller (0°C, 90% RH)', label_en: 'Chiller (0°C, 90% RH)', value: 8.5 },
+  { label: 'Freezer (-18°C, 95% RH)', label_en: 'Freezer (-18°C, 95% RH)', value: -15.8 },
+  { label: 'Deep Freezer (-25°C, 95% RH)', label_en: 'Deep Freezer (-25°C, 95% RH)', value: -23.4 },
+  { label: '自訂 (Custom)', label_en: 'Custom', value: null }
+];
+
+// State
+let safetyMargin = 0.15;
+// floor_area is always auto-synced from L*W (read-only)
+
+// Track which advanced surface areas/dT/K have been manually overridden
+const advManual = {
+  a_east:false, a_west:false, a_south:false, a_north:false, a_ceil:false, a_floor:false,
+  dt_east:false, dt_west:false, dt_south:false, dt_north:false, dt_ceil:false, dt_floor:false,
+  d_east:false, d_west:false, d_south:false, d_north:false, d_ceil:false, d_floor:false,
+  kc_east:false, kc_west:false, kc_south:false, kc_north:false, kc_ceil:false, kc_floor:false
+};
+
+// Attach focus listeners for advanced fields manual override
+['east','west','south','north','ceil','floor'].forEach(face => {
+  ['a','dt','d','kc'].forEach(prefix => {
+    const id = 'adv_' + prefix + '_' + face;
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('focus', () => {
+      advManual[prefix + '_' + face] = true;
+    });
+  });
+});
+
+const nf = (v, d=1) => {
+  if(isNaN(v) || !isFinite(v)) return '-';
+  return new Intl.NumberFormat('zh-Hant',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+};
+const nfW = (kw) => {
+  if(isNaN(kw) || !isFinite(kw)) return '';
+  const w = kw * 1000;
+  return '= ' + new Intl.NumberFormat('zh-Hant',{minimumFractionDigits:0,maximumFractionDigits:0}).format(w) + ' W';
+};
+const v = id => parseFloat(document.getElementById(id).value) || 0;
+
+function toggleCard(el){
+  const body = el.nextElementSibling;
+  const arrow = el.querySelector('.arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+function toggleStage(){
+  document.getElementById('box_s1').classList.toggle('visible', document.getElementById('chk_s1').checked);
+  document.getElementById('box_s2').classList.toggle('visible', document.getElementById('chk_s2').checked);
+  document.getElementById('box_s3').classList.toggle('visible', document.getElementById('chk_s3').checked);
+}
+
+// Air density interpolation
+function getAirDensity(t) {
+  const tbl = AIR_DENSITY_TABLE;
+  if (t <= tbl[0].t) return tbl[0].rho;
+  if (t >= tbl[tbl.length-1].t) return tbl[tbl.length-1].rho;
+  for (let i = 0; i < tbl.length - 1; i++) {
+    if (t >= tbl[i].t && t <= tbl[i+1].t) {
+      const frac = (t - tbl[i].t) / (tbl[i+1].t - tbl[i].t);
+      return tbl[i].rho + frac * (tbl[i+1].rho - tbl[i].rho);
+    }
+  }
+  return 1.293; // fallback
+}
+
+// Init Q3 enthalpy dropdowns
+function initQ3Dropdowns() {
+  const outSel = document.getElementById('h_out_sel');
+  outSel.innerHTML = '';
+  H_OUTSIDE_PRESETS.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = currentLang === 'en' ? (p.label_en || p.label) : p.label;
+    outSel.appendChild(opt);
+  });
+  // Default: Malaysia typical (index 1)
+  outSel.value = '1';
+
+  const inSel = document.getElementById('h_in_sel');
+  inSel.innerHTML = '';
+  H_INSIDE_PRESETS.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = currentLang === 'en' ? (p.label_en || p.label) : p.label;
+    inSel.appendChild(opt);
+  });
+  // Default: Freezer -18 (index 2)
+  inSel.value = '2';
+}
+
+function onHOutSelChange() {
+  const idx = parseInt(document.getElementById('h_out_sel').value);
+  const preset = H_OUTSIDE_PRESETS[idx];
+  const valEl = document.getElementById('h_out_val');
+  if (preset && preset.value !== null) {
+    valEl.value = preset.value;
+    valEl.readOnly = true;
+    valEl.style.background = '#f5f5f5';
+    valEl.style.color = '#888';
+  } else {
+    valEl.readOnly = false;
+    valEl.style.background = '';
+    valEl.style.color = '';
+  }
+  calcQ3Dh();
+  calc();
+}
+
+function onHInSelChange() {
+  const idx = parseInt(document.getElementById('h_in_sel').value);
+  const preset = H_INSIDE_PRESETS[idx];
+  const valEl = document.getElementById('h_in_val');
+  if (preset && preset.value !== null) {
+    valEl.value = preset.value;
+    valEl.readOnly = true;
+    valEl.style.background = '#f5f5f5';
+    valEl.style.color = '#888';
+  } else {
+    valEl.readOnly = false;
+    valEl.style.background = '';
+    valEl.style.color = '';
+  }
+  calcQ3Dh();
+  calc();
+}
+
+function calcQ3Dh() {
+  const hOut = parseFloat(document.getElementById('h_out_val').value) || 0;
+  const hIn = parseFloat(document.getElementById('h_in_val').value) || 0;
+  document.getElementById('dh_display').value = (hOut - hIn).toFixed(1);
+}
+
+function anteRoomToggle(){
+  const on = document.getElementById('ante_room').checked;
+  const outSel = document.getElementById('h_out_sel');
+  if (on) {
+    // Switch to Ante Room 20°C preset (index 3)
+    outSel.value = '3';
+  } else {
+    // Switch back to Malaysia typical (index 1)
+    outSel.value = '1';
+  }
+  onHOutSelChange();
+}
+
+function setMargin(m, btn){
+  safetyMargin = m;
+  document.querySelectorAll('.margin-btns button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  calc();
+}
+
+// Lock/unlock product fields
+function lockProductFields(locked) {
+  const fields = ['Cp1', 'h_latent', 'Cp2', 'T_freeze'];
+  fields.forEach(id => {
+    const el = document.getElementById(id);
+    if (locked) {
+      el.readOnly = true;
+      el.style.background = '#e8e8e8';
+      el.style.color = '#666';
+    } else {
+      el.readOnly = false;
+      el.style.background = '';
+      el.style.color = '';
+    }
+  });
+}
+
+// Auto-detect stages based on temperature boundary
+function toggleBlastMode(){
+  const on = document.getElementById('chk_blast').checked;
+  document.getElementById('blast_panel').style.display = on ? '' : 'none';
+}
+
+function autoDetectStages() {
+  const Ts = v('T_start');
+  const Tt = v('T_target');
+  const Tf = v('T_freeze');
+
+  const chk1 = document.getElementById('chk_s1');
+  const chk2 = document.getElementById('chk_s2');
+  const chk3 = document.getElementById('chk_s3');
+
+  // Stage 1: only when T_start > T_freeze (pre-freeze sensible)
+  const need_s1 = Ts > Tf;
+  // Stage 2: only when crossing freeze point (T_start > T_freeze AND T_target <= T_freeze)
+  const need_s2 = (Ts > Tf) && (Tt <= Tf);
+  // Stage 3: only when T_target <= T_freeze (post-freeze sensible)
+  const need_s3 = Tt <= Tf;
+
+  chk1.checked = need_s1;
+  chk1.disabled = !need_s1;
+  chk2.checked = need_s2;
+  chk2.disabled = !need_s2;
+  chk3.checked = need_s3;
+  chk3.disabled = !need_s3;
+
+  toggleStage();
+
+  // Show/hide hint messages
+  updateStageHints(Ts, Tt, Tf, need_s1, need_s2, need_s3);
+}
+
+function updateStageHints(Ts, Tt, Tf, need_s1, need_s2, need_s3) {
+  const hint1 = document.getElementById('hint_s1');
+  const hint2 = document.getElementById('hint_s2');
+  const hint3 = document.getElementById('hint_s3');
+
+  // Stage 1 hint
+  if (!need_s1) {
+    hint1.textContent = t('hint_s1_below');
+  } else {
+    hint1.textContent = '';
+  }
+
+  // Stage 2 hint
+  if (!need_s2) {
+    if (Ts <= Tf) {
+      hint2.textContent = t('hint_s2_below');
+    } else if (Tt > Tf) {
+      hint2.textContent = t('hint_s2_above');
+    } else {
+      hint2.textContent = '';
+    }
+  } else {
+    hint2.textContent = '';
+  }
+
+  // Stage 3 hint
+  if (!need_s3) {
+    hint3.textContent = t('hint_s3_above');
+  } else if (Ts <= Tf) {
+    // Scenario B: already frozen, show hint
+    hint3.textContent = t('hint_s3_frozen');
+  } else {
+    hint3.textContent = '';
+  }
+}
+
+// Panel dropdown logic
+// Panel dropdown logic - Vendor → Material → Thickness cascade
+function initPanelDropdowns(){
+  const vendorSel = document.getElementById('sel_vendor');
+  vendorSel.innerHTML = '';
+  PANEL_DB.forEach((v, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = v.vendor;
+    vendorSel.appendChild(opt);
+  });
+  // Add custom option
+  const customOpt = document.createElement('option');
+  customOpt.value = 'custom';
+  customOpt.textContent = currentLang === 'en' ? 'Custom' : '自訂 (Custom)';
+  vendorSel.appendChild(customOpt);
+
+  vendorSel.value = '0';
+  populateMaterials(0);
+  populateThicknesses(0, 0);
+  // Select 150mm if available
+  const thickSel = document.getElementById('panel_thick');
+  const mat = PANEL_DB[0].materials[0];
+  const idx150 = mat.thicknesses.findIndex(t => t.mm === 150);
+  thickSel.value = idx150 >= 0 ? idx150 : mat.thicknesses.length - 1;
+  applyPanelSelection();
+}
+
+function populateMaterials(vendorIdx){
+  const matSel = document.getElementById('sel_material');
+  matSel.innerHTML = '';
+  if(vendorIdx === 'custom') return;
+  const vendor = PANEL_DB[vendorIdx];
+  if(!vendor) return;
+  vendor.materials.forEach((m, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = m.material;
+    matSel.appendChild(opt);
+  });
+}
+
+function populateThicknesses(vendorIdx, matIdx){
+  const thickSel = document.getElementById('panel_thick');
+  thickSel.innerHTML = '';
+  if(vendorIdx === 'custom') return;
+  const vendor = PANEL_DB[vendorIdx];
+  if(!vendor || !vendor.materials[matIdx]) return;
+  vendor.materials[matIdx].thicknesses.forEach((t, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = t.mm + 'mm';
+    thickSel.appendChild(opt);
+  });
+}
+
+function onVendorChange(){
+  const vendorSel = document.getElementById('sel_vendor');
+  const val = vendorSel.value;
+  const dEl = document.getElementById('d_mm');
+  const kEl = document.getElementById('k_val');
+
+  if(val === 'custom'){
+    document.getElementById('sel_material').innerHTML = '<option value="custom">—</option>';
+    document.getElementById('panel_thick').innerHTML = '<option value="custom">—</option>';
+    dEl.readOnly = false; dEl.style.background = ''; dEl.style.color = '';
+    kEl.readOnly = false; kEl.style.background = ''; kEl.style.color = '';
+  } else {
+    populateMaterials(parseInt(val));
+    onMaterialChange();
+  }
+}
+
+function onMaterialChange(){
+  const vendorSel = document.getElementById('sel_vendor');
+  const matSel = document.getElementById('sel_material');
+  if(vendorSel.value === 'custom') return;
+  const vi = parseInt(vendorSel.value);
+  const mi = parseInt(matSel.value) || 0;
+  populateThicknesses(vi, mi);
+  const thickSel = document.getElementById('panel_thick');
+  thickSel.selectedIndex = thickSel.options.length - 1; // default to thickest
+  applyPanelSelection();
+}
+
+function onPanelThickChange(){
+  applyPanelSelection();
+}
+
+function applyPanelSelection(){
+  const vendorSel = document.getElementById('sel_vendor');
+  const matSel = document.getElementById('sel_material');
+  const thickSel = document.getElementById('panel_thick');
+  const dEl = document.getElementById('d_mm');
+  const kEl = document.getElementById('k_val');
+
+  if(vendorSel.value === 'custom') return;
+
+  const vi = parseInt(vendorSel.value);
+  const mi = parseInt(matSel.value) || 0;
+  const ti = parseInt(thickSel.value);
+  const vendor = PANEL_DB[vi];
+  if(!vendor || !vendor.materials[mi]) return;
+  const t = vendor.materials[mi].thicknesses[ti];
+  if(!t) return;
+
+  dEl.value = t.mm;
+  kEl.value = t.k;
+  dEl.readOnly = true; dEl.style.background = '#f5f5f5'; dEl.style.color = '#888';
+  kEl.readOnly = true; kEl.style.background = '#f5f5f5'; kEl.style.color = '#888';
+}
+
+// Advanced structure mode
+function onAdvModeToggle(){
+  const on = document.getElementById('adv_mode').checked;
+  document.getElementById('adv_content').style.display = on ? 'block' : 'none';
+  document.getElementById('q1_adv_notice').style.display = on ? 'block' : 'none';
+  // When turning ON, sync Q1 base panel d_mm and k_val to all faces that haven't been manually overridden
+  if(on) {
+    initAdvPanelDropdowns();
+    const baseD = v('d_mm');
+    const baseK = v('k_val');
+    ['east','west','south','north','ceil','floor'].forEach(face => {
+      if(!advManual['d_' + face]) {
+        document.getElementById('adv_d_' + face).value = baseD;
+      }
+      if(!advManual['kc_' + face]) {
+        document.getElementById('adv_kc_' + face).value = baseK;
+      }
+      calcAdvK(face);
+    });
+  }
+}
+
+function getKValue(){
+  const d = v('d_mm');
+  const k = v('k_val');
+  if(d <= 0 || k <= 0) return 0;
+  return 1 / (0.13 + 0.04 + (d / 1000) / k);
+}
+
+// Calculate K-value for a specific advanced face
+function calcAdvK(face) {
+  const dEl = document.getElementById('adv_d_' + face);
+  const kcEl = document.getElementById('adv_kc_' + face);
+  const kEl = document.getElementById('adv_k_' + face);
+  const d_mm = parseFloat(dEl.value) || 0;
+  const kc = parseFloat(kcEl.value) || 0;
+  if(d_mm > 0 && kc > 0) {
+    const K = 1 / (0.13 + 0.04 + (d_mm / 1000) / kc);
+    kEl.value = K.toFixed(4);
+  } else {
+    kEl.value = '';
+  }
+}
+
+// Product DB dropdown logic
+function initProductDropdowns() {
+  const catSel = document.getElementById('product_cat');
+  catSel.innerHTML = '<option value="">' + t('placeholder_select_cat') + '</option>';
+  Object.keys(PRODUCT_DB).forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = currentLang === 'en' ? (CATEGORY_I18N[cat] || cat) : cat;
+    catSel.appendChild(opt);
+  });
+  const customOpt = document.createElement('option');
+  customOpt.value = 'custom';
+  customOpt.textContent = currentLang === 'en' ? 'Custom' : '自訂 (Custom)';
+  catSel.appendChild(customOpt);
+
+  // Init bulk density dropdown
+  const bulkSel = document.getElementById('bulk_density');
+  bulkSel.innerHTML = '';
+  BULK_DENSITY_DB.forEach((item, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    const displayName = currentLang === 'en' ? (item.name_en || item.name) : item.name;
+    opt.textContent = displayName + ' (' + item.density + ' kg/m\u00b3)';
+    bulkSel.appendChild(opt);
+  });
+}
+
+function onProductCatChange() {
+  const catSel = document.getElementById('product_cat');
+  const itemSel = document.getElementById('product_item');
+  const cat = catSel.value;
+
+  itemSel.innerHTML = '<option value="">' + t('placeholder_select_item') + '</option>';
+
+  if (cat === 'custom' || cat === '') {
+    itemSel.disabled = (cat === 'custom');
+    lockProductFields(false);
+    return;
+  }
+
+  const products = PRODUCT_DB[cat];
+  if (!products) return;
+
+  products.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = currentLang === 'en' ? (p.name_en || p.name) : p.name;
+    itemSel.appendChild(opt);
+  });
+  itemSel.disabled = false;
+}
+
+function onProductItemChange() {
+  const cat = document.getElementById('product_cat').value;
+  if (cat === 'custom' || cat === '') { lockProductFields(false); return; }
+
+  const itemIdx = parseInt(document.getElementById('product_item').value);
+  if (isNaN(itemIdx)) return;
+
+  const products = PRODUCT_DB[cat];
+  if (!products || !products[itemIdx]) return;
+
+  const p = products[itemIdx];
+
+  // Fill values
+  document.getElementById('Cp1').value = p.Cp1 || 0;
+  document.getElementById('T_freeze').value = (p.Tfreeze !== null) ? p.Tfreeze : -1;
+  document.getElementById('h_latent').value = (p.L !== null) ? p.L : 0;
+  document.getElementById('Cp2').value = (p.Cp2 !== null) ? p.Cp2 : 0;
+
+  // Lock fields
+  lockProductFields(true);
+
+  // Auto detect stages
+  autoDetectStages();
+  calc();
+}
+
+function autoEstimateMass() {
+  const L = v('L'), W = v('W'), H = v('H');
+  const vol = L * W * H;
+  const spaceUtil = v('space_util') || 0.4;
+  const dailyPct = v('daily_pct') || 0.1;
+  const bulkIdx = parseInt(document.getElementById('bulk_density').value);
+  const density = BULK_DENSITY_DB[bulkIdx] ? BULK_DENSITY_DB[bulkIdx].density : 275;
+
+  const estimatedMass = vol * spaceUtil * density * dailyPct;
+  document.getElementById('mass').value = Math.round(estimatedMass);
+  document.getElementById('est_result').textContent = t('est_prefix') + ' ' + nf(vol,0) + ' m\u00b3 \u00d7 ' + (spaceUtil*100).toFixed(0) + '% \u00d7 ' + density + ' kg/m\u00b3 \u00d7 ' + (dailyPct*100).toFixed(0) + '% = ' + nf(estimatedMass,0) + ' kg';
+  calc();
+}
+
+// floor_area is always auto-synced (read-only)
+
+// ====== Q4 Helper Functions ======
+const FAN_VOLUME_TABLE = [
+  {max:50, kw:0.3},
+  {max:200, kw:1.0},
+  {max:1000, kw:3.5},
+  {max:2500, kw:5.0},
+  {max:5000, kw:12.5},
+  {max:Infinity, kw:25.0}
+];
+
+function getFanSimpleKw(vol){
+  for(const r of FAN_VOLUME_TABLE){ if(vol < r.max || r.max===Infinity && vol >= 5000) return r.kw; }
+  return 25.0;
+}
+
+function onFanModeChange(){
+  const mode = document.querySelector('input[name="fan_mode"]:checked').value;
+  document.getElementById('fan_simple').style.display = mode==='simple' ? 'flex' : 'none';
+  document.getElementById('fan_simple_hint').style.display = mode==='simple' ? 'block' : 'none';
+  document.getElementById('fan_precise').style.display = mode==='precise' ? 'block' : 'none';
+  if(mode==='simple') updateFanSimple();
+}
+
+function updateFanSimple(){
+  const L=v('L'),W=v('W'),H=v('H');
+  const vol=L*W*H;
+  const kw=getFanSimpleKw(vol);
+  document.getElementById('fan_simple_kw').value = kw;
+  let range='';
+  if(vol<50) range='< 50 m³';
+  else if(vol<200) range='50–200 m³';
+  else if(vol<1000) range='200–1,000 m³';
+  else if(vol<2500) range='1,000–2,500 m³';
+  else if(vol<5000) range='2,500–5,000 m³';
+  else range='> 5,000 m³';
+  document.getElementById('fan_simple_hint').textContent = t('fan_hint_vol')+' '+vol.toFixed(0)+' m\u00b3 \u2192 '+t('fan_hint_range')+' '+range+' \u2192 '+t('fan_hint_est')+' '+kw+' kW';
+}
+
+function onFanSpecChange(){
+  const sel = document.getElementById('fan_spec');
+  const isCustom = sel.value === 'custom';
+  document.getElementById('fan_custom_wrap').style.display = isCustom ? '' : 'none';
+}
+
+function onForkSpecChange(){
+  const sel = document.getElementById('fork_spec');
+  const isCustom = sel.value === 'custom';
+  const kwEl = document.getElementById('fork_kw');
+  if(isCustom){
+    kwEl.readOnly = false;
+    kwEl.style.background = '';
+  } else {
+    kwEl.readOnly = true;
+    kwEl.style.background = '#f0f0f0';
+    kwEl.value = parseFloat(sel.value);
+  }
+}
+
+function onQ4Toggle(){
+  document.getElementById('sec_forklift').style.display = document.getElementById('chk_forklift').checked ? 'block' : 'none';
+  document.getElementById('sec_conveyor').style.display = document.getElementById('chk_conveyor').checked ? 'block' : 'none';
+  document.getElementById('sec_defrost').style.display = document.getElementById('chk_defrost').checked ? 'block' : 'none';
+}
+
+function calc(){
+  const L=v('L'), W=v('W'), H=v('H');
+  const T_ext=v('T_ext'), T_int=v('T_int');
+  const d=v('d_mm'), k=v('k_val');
+  const t_run=v('t_run') || 20;
+
+  // Volume & floor area sync
+  const vol = L*W*H;
+  document.getElementById('V_vol').value = vol.toFixed(1);
+  document.getElementById('floor_area').value = (L*W).toFixed(1);
+
+  // K value (new formula)
+  const K = getKValue();
+  document.getElementById('K_display').value = K > 0 ? K.toFixed(4) : '';
+
+  // Total surface area
+  const A = 2*(L*W + W*H + L*H);
+  document.getElementById('A_display').value = A.toFixed(1);
+
+  // Q1 (simple mode)
+  const solarCorr = document.getElementById('chk_solar').checked ? 3 : 0;
+  const dT = T_ext - T_int + solarCorr;
+  document.getElementById('hint_solar').style.display = solarCorr > 0 ? 'block' : 'none';
+  const Q1_simple = A * K * dT * 24 / 1000;
+
+  // Advanced structure calculation
+  const advOn = document.getElementById('adv_mode').checked;
+  let Q1_adv = 0;
+
+  // Update advanced fields defaults (if not manually overridden)
+  const wallWH = W * H;
+  const wallLH = L * H;
+  const wallLW = L * W;
+  const faces = [
+    { id:'east',  autoArea: wallWH, autoDT: T_ext - T_int },
+    { id:'west',  autoArea: wallWH, autoDT: T_ext - T_int },
+    { id:'south', autoArea: wallLH, autoDT: T_ext - T_int },
+    { id:'north', autoArea: wallLH, autoDT: T_ext - T_int },
+    { id:'ceil',  autoArea: wallLW, autoDT: T_ext - T_int + solarCorr },
+    { id:'floor', autoArea: wallLW, autoDT: 15 - T_int }
+  ];
+
+  const baseD = v('d_mm');
+  const baseKc = v('k_val');
+
+  let totalAdvArea = 0;
+  faces.forEach(f => {
+    const aEl = document.getElementById('adv_a_' + f.id);
+    const dtEl = document.getElementById('adv_dt_' + f.id);
+    const dEl = document.getElementById('adv_d_' + f.id);
+    const kcEl = document.getElementById('adv_kc_' + f.id);
+    const kEl = document.getElementById('adv_k_' + f.id);
+
+    if(!advManual['a_' + f.id]){
+      aEl.value = f.autoArea.toFixed(1);
+      aEl.readOnly = true;
+    } else {
+      aEl.readOnly = false;
+    }
+    if(!advManual['dt_' + f.id]){
+      dtEl.value = f.autoDT.toFixed(1);
+    }
+    if(!advManual['d_' + f.id]){
+      dEl.value = baseD;
+    }
+    if(!advManual['kc_' + f.id]){
+      kcEl.value = baseKc;
+    }
+
+    // Recalc K for this face
+    const d_mm_f = parseFloat(dEl.value) || 0;
+    const kc_f = parseFloat(kcEl.value) || 0;
+    let K_face = 0;
+    if(d_mm_f > 0 && kc_f > 0) {
+      K_face = 1 / (0.13 + 0.04 + (d_mm_f / 1000) / kc_f);
+    }
+    kEl.value = K_face > 0 ? K_face.toFixed(4) : '';
+
+    const area = parseFloat(aEl.value) || 0;
+    const dt_f = parseFloat(dtEl.value) || 0;
+    const load = area * K_face * dt_f * 24 / 1000;
+
+    document.getElementById('adv_q_' + f.id).textContent = nf(load, 2);
+    Q1_adv += load;
+    totalAdvArea += area;
+  });
+
+  document.getElementById('adv_a_total').textContent = nf(totalAdvArea, 1);
+  document.getElementById('adv_q_total').textContent = nf(Q1_adv, 2);
+
+  // Priority logic
+  const Q1 = advOn ? Q1_adv : Q1_simple;
+
+  // Q2
+  const mass=v('mass'), t_pull=v('t_pull')||6, batches=v('batches')||1;
+  const Ts=v('T_start'), Tt=v('T_target'), Tf=v('T_freeze');
+  let q2a=0, q2b=0, q2c=0;
+
+  const chk_s1_el = document.getElementById('chk_s1');
+  const chk_s2_el = document.getElementById('chk_s2');
+  const chk_s3_el = document.getElementById('chk_s3');
+  const isCrossingFreeze = (Ts > Tf) && (Tt <= Tf);
+  const isAlreadyFrozen = (Ts <= Tf) && (Tt <= Tf);
+
+  if(chk_s1_el.checked && !chk_s1_el.disabled){
+    // If crossing freeze point, cool to Tf; otherwise (pure chiller) cool to Tt
+    const s1_end = isCrossingFreeze ? Tf : Tt;
+    q2a = mass * v('Cp1') * (Ts - s1_end);
+  }
+  if(chk_s2_el.checked && !chk_s2_el.disabled){
+    q2b = mass * v('h_latent');
+  }
+  if(chk_s3_el.checked && !chk_s3_el.disabled){
+    if(isAlreadyFrozen) {
+      // Already frozen: T_start to T_target directly using Cp2
+      q2c = mass * v('Cp2') * (Ts - Tt);
+    } else {
+      // Normal crossing: freeze point to target
+      q2c = mass * v('Cp2') * (Tf - Tt);
+    }
+  }
+  const Q2_total_kJ = q2a + q2b + q2c;
+  const Q2 = Q2_total_kJ / 3600 * batches; // kWh/day
+  const Q2_peak_kW = Q2_total_kJ / (t_pull * 3600); // kW
+
+  // Q3 — with air density and split enthalpy
+  const n_air = v('n_air');
+  const T_int_val = v('T_int');
+  const rho_air = getAirDensity(T_int_val);
+  document.getElementById('rho_air').value = rho_air.toFixed(3);
+  const hOut = parseFloat(document.getElementById('h_out_val').value) || 0;
+  const hIn = parseFloat(document.getElementById('h_in_val').value) || 0;
+  const dh_calc = hOut - hIn;
+  document.getElementById('dh_display').value = dh_calc.toFixed(1);
+  const Q3 = vol * n_air * dh_calc * rho_air / 3600;
+
+  // ACH auto-suggestion based on volume
+  let achSuggestText = '';
+  if (vol > 0) {
+    const isFreezerQ3 = T_int_val <= 0;
+    const achMin = isFreezerQ3 ? 1.5 : 3;
+    const achMax = isFreezerQ3 ? 2.5 : 5;
+    achSuggestText = t('ach_suggest_prefix') + achMin + ' ~ ' + achMax + t('ach_suggest_suffix');
+  }
+  document.getElementById('hint_ach_suggest').textContent = achSuggestText;
+
+  // Q4 — Equipment (modular)
+  updateFanSimple();
+  const fanMode = document.querySelector('input[name="fan_mode"]:checked').value;
+  let fan_kwh = 0;
+  if(fanMode === 'simple'){
+    fan_kwh = (parseFloat(document.getElementById('fan_simple_kw').value) || 0) * v('fan_simple_h');
+  } else {
+    const fanSpecVal = document.getElementById('fan_spec').value;
+    const fanKw = fanSpecVal === 'custom' ? v('fan_custom_kw') : (parseFloat(fanSpecVal) || 0);
+    fan_kwh = fanKw * v('fan_prec_qty') * v('fan_prec_h');
+  }
+  const fork_kwh = document.getElementById('chk_forklift').checked ? v('fork_kw') * v('fork_qty') * v('fork_h') : 0;
+  const conv_kwh = document.getElementById('chk_conveyor').checked ? v('conv_kw') * v('conv_h') : 0;
+  const def_kwh = document.getElementById('chk_defrost').checked ? v('def_evap_qty') * v('def_kw') * v('def_cyc') * (v('def_heat') - v('def_drip'))/60 * v('def_loss') : 0;
+  const Q4 = fan_kwh + fork_kwh + conv_kwh + def_kwh;
+  // Defrost heat compensation: +5% for freezer (≤0°C) to account for residual defrost heat
+  const defrostCompFactor = T_int_val <= 0 ? 1.05 : 1.0;
+  const Q4_final = Q4 * defrostCompFactor;
+  const defrostCompHint = document.getElementById('hint_defrost_comp');
+  if (defrostCompFactor > 1) {
+    defrostCompHint.textContent = t('defrost_comp_hint');
+    defrostCompHint.style.display = 'block';
+  } else {
+    defrostCompHint.style.display = 'none';
+  }
+
+  // Q5 — formulas normalized to kWh/day
+  // Dynamic person heat coefficient based on storage temperature
+  let ppl_heat_kw;
+  if (T_int_val > 0) {
+    ppl_heat_kw = 0.270;
+  } else if (T_int_val > -18) {
+    ppl_heat_kw = 0.350;
+  } else {
+    ppl_heat_kw = 0.400;
+  }
+  document.getElementById('ppl_kw').value = ppl_heat_kw.toFixed(3);
+  const ppl_kwh = v('ppl') * ppl_heat_kw * v('ppl_h');
+  const light_kwh = v('floor_area') * v('light_kwpm') * v('light_h');
+  const Q5 = ppl_kwh + light_kwh;
+
+  // Update person heat hint
+  const pplHintEl = document.getElementById('hint_ppl_dynamic');
+  if (pplHintEl) {
+    const pplWatts = Math.round(ppl_heat_kw * 1000);
+    if (T_int_val > 0) {
+      pplHintEl.textContent = t('ppl_hint_chiller').replace('{W}', pplWatts);
+    } else if (T_int_val > -18) {
+      pplHintEl.textContent = t('ppl_hint_mid').replace('{W}', pplWatts);
+    } else {
+      pplHintEl.textContent = t('ppl_hint_freezer').replace('{W}', pplWatts);
+    }
+  }
+
+  const Q_total = Q1 + Q2 + Q3 + Q4_final + Q5;
+  const Q_avg = Q_total / 24;
+  const Q_req = Q_total / t_run;
+  const Q_final_base = Q_req * (1 + safetyMargin);
+
+  // Blast Mode: use peak pull-down if it exceeds daily design
+  const blastOn = document.getElementById('chk_blast') && document.getElementById('chk_blast').checked;
+  const Q_final = blastOn ? Math.max(Q_final_base, Q2_peak_kW * 0.9) : Q_final_base;
+
+  // Update table
+  const qs = [Q1,Q2,Q3,Q4_final,Q5];
+  ['q1','q2','q3','q4','q5'].forEach((id,i)=>{
+    document.getElementById('r_'+id).textContent = nf(qs[i]);
+    document.getElementById('p_'+id).textContent = Q_total > 0 ? nf(qs[i]/Q_total*100) + '%' : '-';
+  });
+  document.getElementById('r_total').textContent = nf(Q_total);
+  document.getElementById('r_avg').textContent = nf(Q_avg,2);
+  document.getElementById('r_req').textContent = nf(Q_req,2);
+  document.getElementById('r_final').textContent = nf(Q_final,2);
+
+  // W equivalents
+  document.getElementById('r_avg_w').textContent = nfW(Q_avg);
+  document.getElementById('r_req_w').textContent = nfW(Q_req);
+  document.getElementById('r_final_w').textContent = nfW(Q_final);
+
+  if (blastOn) {
+    const blastUsed = Q2_peak_kW * 0.9 > Q_final_base;
+    document.getElementById('r_peak_note').innerHTML = Q2_peak_kW > 0
+      ? t('peak_note_prefix') + ' ' + nf(Q2_peak_kW,2) + ' kW (' + nf(t_pull,1) + 'h ' + t('peak_note_suffix') + ')'
+        + (blastUsed ? ' <span class="blast-active-tag">' + t('blast_active') + '</span>' : '')
+      : '';
+  } else {
+    document.getElementById('r_peak_note').textContent = '';
+  }
+
+  const blastIndicator = document.getElementById('blast_mode_indicator');
+  if (blastIndicator) {
+    if (blastOn && Q2_peak_kW * 0.9 > Q_final_base) {
+      blastIndicator.style.display = '';
+      blastIndicator.textContent = t('blast_mode_perf');
+    } else {
+      blastIndicator.style.display = 'none';
+    }
+  }
+
+  // HP estimation — COP-based with dynamic coefficient
+  const T_target = parseFloat(document.getElementById('T_int').value) || 0;
+  const isFreezer = T_target <= 0;
+  // Dynamic COP based on storage temperature
+  let hp_cop;
+  if (T_target <= -25) hp_cop = 1.3;
+  else if (T_target <= 0) hp_cop = 1.8;
+  else hp_cop = 2.5;
+  // Suggested equipment capacity with safety factor
+  const evapSafetyFactor = isFreezer ? 1.15 : 1.10;
+  const suggestedCapacity_kW = Q_final * evapSafetyFactor;
+  const hp_mode_text = isFreezer ? t('hp_freezer') : t('hp_chiller');
+  const hp_base = suggestedCapacity_kW / (hp_cop * 0.7457);
+  const hp_min = hp_base * 0.9;
+  const hp_max = hp_base * 1.1;
+  const hpRangeEl = document.getElementById('r_hp_range');
+  hpRangeEl.textContent = Q_final > 0 ? nf(hp_min,1) + ' ~ ' + nf(hp_max,1) + ' HP' : '- ~ - HP';
+  hpRangeEl.className = 'hp-range ' + (isFreezer ? 'freezer' : 'chiller');
+  const modeTagEl = document.getElementById('r_hp_mode_tag');
+  modeTagEl.textContent = hp_mode_text;
+  modeTagEl.className = 'hp-mode-tag ' + (isFreezer ? 'freezer' : 'chiller');
+  // Suggested capacity display
+  const sugCapEl = document.getElementById('r_suggested_cap');
+  if (sugCapEl) {
+    sugCapEl.textContent = Q_final > 0
+      ? '≥ ' + nf(suggestedCapacity_kW, 2) + ' kW'
+      : '- kW';
+  }
+  const sugCapNoteEl = document.getElementById('r_suggested_cap_note');
+  if (sugCapNoteEl) {
+    sugCapNoteEl.textContent = Q_final > 0
+      ? (isFreezer ? t('sug_cap_note_freezer') : t('sug_cap_note_chiller'))
+      : '';
+  }
+  document.getElementById('r_hp_detail').textContent = Q_final > 0
+    ? t('hp_detect_prefix') + hp_mode_text + t('hp_detect_suffix') + hp_cop + ' | ' + nf(suggestedCapacity_kW,2) + ' kW \u00f7 (' + hp_cop + ' \u00d7 0.7457) \u00d7 (0.9~1.1)'
+    : '';
+  document.getElementById('r_hp_note').textContent = Q_final > 0
+    ? (isFreezer ? t('hp_note_freezer') : t('hp_note_chiller'))
+    : '';
+
+  const hpBlastNoteEl = document.getElementById('r_hp_blast_note');
+  if (hpBlastNoteEl) {
+    if (blastOn && Q_final > 0) {
+      hpBlastNoteEl.style.display = '';
+      hpBlastNoteEl.textContent = t('hp_blast_note');
+    } else {
+      hpBlastNoteEl.style.display = 'none';
+    }
+  }
+
+  // ===== Evaporator Selection Advisor =====
+  const evap_K = isFreezer ? 18 : 22;         // W/(m²·K) — commercial standard (modern fin efficiency)
+  // TD from dropdown
+  const tdSelect = document.getElementById('evap_td_select');
+  const tdMode = tdSelect ? tdSelect.value : 'balanced';
+  const evap_TD = tdMode === 'economy' ? 8 : tdMode === 'balanced' ? 7 : 6;
+  // Warning for economy mode
+  const tdWarnEl = document.getElementById('evap_td_warning');
+  if (tdWarnEl) {
+    tdWarnEl.textContent = tdMode === 'economy' ? t('evap_td_warn_economy') : '';
+    tdWarnEl.style.color = tdMode === 'economy' ? '#e65100' : '';
+  }
+  const evap_dTair = isFreezer ? 3.0 : 2.0;   // K — air-side ΔT
+  const Cp_air = 1.006;                        // kJ/(kg·K)
+  const rho_evap = getAirDensity(T_target);
+  const evap_ACH_min = isFreezer ? 20 : 30;   // Air Changes per Hour
+  const evap_ACH_max = isFreezer ? 30 : 50;
+
+  // Suggested surface area: A = Q_final(kW)*1000 / (K * TD)  → m²
+  const evap_area_suggested = Q_final > 0 ? (Q_final * 1000) / (evap_K * evap_TD) : 0;
+  // Suggested airflow: V = Q_final(kW) / (ρ * Cp * ΔT_air) * 3600  → m³/h
+  const evap_airflow_suggested = Q_final > 0 ? (Q_final / (rho_evap * Cp_air * evap_dTair)) * 3600 : 0;
+
+  document.getElementById('evap_area_val').textContent = Q_final > 0
+    ? '≥ ' + nf(evap_area_suggested, 1) + ' m²' : '-';
+  document.getElementById('evap_area_range').textContent = Q_final > 0
+    ? 'K=' + evap_K + ', TD=' + evap_TD + 'K' : '';
+  document.getElementById('evap_airflow_val').textContent = Q_final > 0
+    ? '≥ ' + Math.round(evap_airflow_suggested).toLocaleString() + ' m³/h' : '-';
+  document.getElementById('evap_airflow_range').textContent = Q_final > 0
+    ? 'ΔT_air=' + evap_dTair + 'K, ρ=' + nf(rho_evap, 3) + ' kg/m³' : '';
+
+  // Fin pitch based on storage temp
+  const finPitchEl = document.getElementById('evap_fin_val');
+  const finRangeEl = document.getElementById('evap_fin_range');
+  if (T_target <= -25) {
+    finPitchEl.textContent = '10 ~ 12 mm';
+    finRangeEl.textContent = t('evap_fin_note_deepfreeze');
+  } else if (T_target <= 0) {
+    finPitchEl.textContent = '6 ~ 9 mm';
+    finRangeEl.textContent = t('evap_fin_note_freezer');
+  } else {
+    finPitchEl.textContent = '2.5 ~ 4.5 mm';
+    finRangeEl.textContent = t('evap_fin_note_chiller');
+  }
+
+  // ACH with health check
+  const achEl = document.getElementById('evap_ach_val');
+  const achRangeEl = document.getElementById('evap_ach_range');
+  if (Q_final > 0) {
+    achEl.textContent = evap_ACH_min + ' ~ ' + evap_ACH_max + ' ' + t('evap_ach_unit');
+    // Calculate actual ACH from suggested airflow and volume
+    const achActual = vol > 0 ? evap_airflow_suggested / vol : 0;
+    if (achActual > 0 && achActual < 20) {
+      achRangeEl.innerHTML = '<span style="color:#d32f2f;font-weight:600">⚠️ ' + t('evap_ach_low') + '</span>';
+    } else if (achActual >= 20 && achActual <= 50) {
+      achRangeEl.innerHTML = '<span style="color:#2e7d32;font-weight:600">✅ ' + t('evap_ach_optimal') + '</span>';
+    } else if (achActual > 60) {
+      achRangeEl.innerHTML = '<span style="color:#e65100;font-weight:600">⚠️ ' + t('evap_ach_high') + '</span>';
+    } else {
+      achRangeEl.textContent = isFreezer ? t('evap_ach_note_freezer') : t('evap_ach_note_chiller');
+    }
+  } else {
+    achEl.textContent = '-';
+    achRangeEl.textContent = '';
+  }
+
+  // Store suggested values for audit comparison
+  window._evap_area_suggested = evap_area_suggested;
+  window._evap_airflow_suggested = evap_airflow_suggested;
+  calcEvapAudit();
+
+  // ===== Condenser Selection Advisor =====
+  const cond_T_amb = parseFloat(document.getElementById('cond_T_amb').value) || 35;
+  const condTdSelect = document.getElementById('cond_td_select');
+  const condTdMode = condTdSelect ? condTdSelect.value : 'standard';
+  const cond_TD = condTdMode === 'standard' ? 15 : 10;
+  const K_cond = 30; // W/(m²·K) — air-cooled finned tube baseline
+
+  // THR coefficient based on storage temp and blast mode
+  let thr_factor;
+  if (blastOn && Q2_peak_kW * 0.9 > Q_final_base) {
+    thr_factor = 1.60;
+  } else if (T_target <= 0) {
+    thr_factor = 1.45;
+  } else {
+    thr_factor = 1.25;
+  }
+  const THR_kW = Q_final > 0 ? Q_final * thr_factor : 0;
+
+  // Condenser area: A = THR(kW)*1000 / (K_cond * TD_cond)
+  const cond_area = THR_kW > 0 ? (THR_kW * 1000) / (K_cond * cond_TD) : 0;
+  // Condenser airflow: V = THR(kW)*3600 / (1.2 * 1.006 * 7)  [air temp rise 7K]
+  const cond_airflow = THR_kW > 0 ? (THR_kW * 3600) / (1.2 * 1.006 * 7) : 0;
+
+  document.getElementById('cond_thr_val').textContent = THR_kW > 0
+    ? '≥ ' + nf(THR_kW, 2) + ' kW' : '-';
+  document.getElementById('cond_thr_range').textContent = THR_kW > 0
+    ? 'Q_design × ' + nf(thr_factor, 2) + (blastOn && Q2_peak_kW * 0.9 > Q_final_base ? ' (Blast)' : (T_target <= 0 ? ' (' + t('hp_freezer') + ')' : ' (' + t('hp_chiller') + ')'))
+    : '';
+  document.getElementById('cond_area_val').textContent = cond_area > 0
+    ? '≥ ' + nf(cond_area, 1) + ' m²' : '-';
+  document.getElementById('cond_area_range').textContent = cond_area > 0
+    ? 'K=' + K_cond + ', TD=' + cond_TD + 'K' : '';
+  document.getElementById('cond_airflow_val').textContent = cond_airflow > 0
+    ? '≥ ' + Math.round(cond_airflow).toLocaleString() + ' m³/h' : '-';
+  document.getElementById('cond_airflow_range').textContent = cond_airflow > 0
+    ? t('cond_airflow_note_param') : '';
+
+  // Warning for high ambient or poor ventilation
+  const condWarnEl = document.getElementById('cond_warning');
+  const condTdWarnEl = document.getElementById('cond_td_warning');
+  if (cond_T_amb >= 38) {
+    if (condWarnEl) {
+      condWarnEl.style.display = '';
+      condWarnEl.textContent = t('cond_high_amb_warn');
+    }
+    if (condTdWarnEl) {
+      condTdWarnEl.textContent = '⚠️';
+      condTdWarnEl.style.color = '#d32f2f';
+    }
+  } else {
+    if (condWarnEl) condWarnEl.style.display = 'none';
+    if (condTdWarnEl) {
+      condTdWarnEl.textContent = '';
+      condTdWarnEl.style.color = '';
+    }
+  }
+
+  drawDonut(qs, Q_total);
+}
+
+// Evaporator audit: compare actual vs suggested
+function calcEvapAudit() {
+  const areaInput = document.getElementById('evap_actual_area');
+  const airflowInput = document.getElementById('evap_actual_airflow');
+  const areaBadge = document.getElementById('evap_area_badge');
+  const airflowBadge = document.getElementById('evap_airflow_badge');
+  const sugArea = window._evap_area_suggested || 0;
+  const sugAirflow = window._evap_airflow_suggested || 0;
+
+  function checkBadge(inputEl, badgeEl, suggested) {
+    const val = parseFloat(inputEl.value) || 0;
+    if (!val || !suggested || suggested <= 0) {
+      badgeEl.textContent = '-';
+      badgeEl.className = 'evap-audit-badge none';
+      return;
+    }
+    if (val < suggested * 0.9) {
+      badgeEl.textContent = t('evap_fail');
+      badgeEl.className = 'evap-audit-badge fail';
+    } else {
+      badgeEl.textContent = t('evap_pass');
+      badgeEl.className = 'evap-audit-badge pass';
+    }
+  }
+  checkBadge(areaInput, areaBadge, sugArea);
+  checkBadge(airflowInput, airflowBadge, sugAirflow);
+}
+
+// Donut chart
+function drawDonut(qs, total){
+  const canvas = document.getElementById('donut');
+  const ctx = canvas.getContext('2d');
+  const CW=canvas.width, CH=canvas.height;
+  const cx=CW/2, cy=CH/2, R=100, r=55;
+  const colors = ['#FF6384','#36A2EB','#FFCE56','#4BC0C0','#9966FF'];
+  const labels = ['Q1','Q2','Q3','Q4','Q5'];
+
+  ctx.clearRect(0,0,CW,CH);
+
+  if(total <= 0){
+    ctx.fillStyle=document.body.classList.contains('dark')?'#3a4f65':'#ddd';
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.arc(cx,cy,r,0,Math.PI*2,true); ctx.fill();
+    ctx.fillStyle=document.body.classList.contains('dark')?'#78909c':'#999'; ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.fillText(t('chart_no_data'),cx,cy+5);
+    return;
+  }
+
+  let startAngle = -Math.PI/2;
+  const slices = [];
+  qs.forEach((q,i)=>{
+    const angle = (q/total)*Math.PI*2;
+    slices.push({start:startAngle, end:startAngle+angle, color:colors[i], label:labels[i], pct:q/total*100, val:q});
+    startAngle += angle;
+  });
+
+  slices.forEach(s=>{
+    if(s.val <= 0) return;
+    ctx.beginPath();
+    ctx.arc(cx,cy,R,s.start,s.end);
+    ctx.arc(cx,cy,r,s.end,s.start,true);
+    ctx.closePath();
+    ctx.fillStyle = s.color;
+    ctx.fill();
+  });
+
+  // Labels
+  slices.forEach(s=>{
+    if(s.pct < 3) return;
+    const mid = (s.start+s.end)/2;
+    const lx = cx + Math.cos(mid)*(R+18);
+    const ly = cy + Math.sin(mid)*(R+18);
+    ctx.fillStyle=document.body.classList.contains('dark')?'#e0e0e0':'#333'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(s.label+' '+s.pct.toFixed(0)+'%', lx, ly);
+  });
+
+  // Center text
+  ctx.fillStyle=document.body.classList.contains('dark')?'#90caf9':'#1a2744';
+  ctx.font='bold 16px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(nf(total,1), cx, cy-6);
+  ctx.font='11px sans-serif'; ctx.fillStyle=document.body.classList.contains('dark')?'#78909c':'#888';
+  ctx.fillText('kWh/day', cx, cy+12);
+}
+
+// ===== Project Save / Load =====
+function saveProject() {
+  const proj = { _type: 'refrig-calc-project', _version: 1, _saved: new Date().toISOString() };
+
+  // All numeric/text inputs from defaults
+  const fieldIds = [
+    'L','W','H','T_ext','T_int','d_mm','k_val','t_run',
+    'mass','t_pull','batches','Cp1','T_start','T_freeze','h_latent','Cp2','T_target',
+    'n_air',
+    'fan_simple_h','fan_prec_qty','fan_prec_h','fork_kw','fork_qty','fork_h',
+    'conv_kw','conv_h','def_evap_qty','def_kw','def_cyc','def_heat','def_drip','def_loss',
+    'ppl','ppl_kw','ppl_h','light_kwpm','light_h',
+    'space_util','daily_pct',
+    'fan_custom_kw',
+    'evap_actual_area','evap_actual_airflow',
+    'cond_T_amb'
+  ];
+  proj.fields = {};
+  fieldIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) proj.fields[id] = el.value;
+  });
+
+  // Select dropdowns
+  proj.selects = {};
+  ['sel_vendor','sel_material','panel_thick','product_cat','product_item','bulk_density',
+   'fan_spec','fork_spec','h_out_sel','h_in_sel','evap_td_select','cond_td_select'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) proj.selects[id] = el.value;
+  });
+
+  // Checkboxes
+  proj.checkboxes = {};
+  ['chk_s1','chk_s2','chk_s3','ante_room','chk_forklift','chk_conveyor','chk_defrost','adv_mode','chk_solar','chk_blast'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) proj.checkboxes[id] = el.checked;
+  });
+
+  // Radio: fan_mode
+  const fanMode = document.querySelector('input[name="fan_mode"]:checked');
+  proj.fanMode = fanMode ? fanMode.value : 'simple';
+
+  // Safety margin
+  proj.safetyMargin = typeof safetyMargin !== 'undefined' ? safetyMargin : 0.15;
+
+  // Advanced structure: save per-face panel selections
+  // Each face has a single adv_panel_{face} dropdown with value in vi-mi-ti format, "sync", or "custom"
+  proj.advFaces = {};
+  ['east','west','south','north','ceil','floor'].forEach(face => {
+    const sel = document.getElementById('adv_panel_' + face);
+    if (sel) {
+      proj.advFaces[face] = sel.value;
+    }
+  });
+
+  // Advanced manual overrides
+  if (typeof advManual !== 'undefined') {
+    proj.advManual = Object.assign({}, advManual);
+  }
+
+  const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = new Date();
+  const ds = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+  a.href = url;
+  a.download = 'Refrig_Project_' + ds + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function loadProject(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const proj = JSON.parse(e.target.result);
+      if (proj._type !== 'refrig-calc-project') {
+        alert(t('proj_load_error'));
+        return;
+      }
+
+      // Restore numeric/text fields
+      if (proj.fields) {
+        Object.entries(proj.fields).forEach(([id, val]) => {
+          const el = document.getElementById(id);
+          if (el) el.value = val;
+        });
+      }
+
+      // Restore panel dropdowns (vendor -> material -> thickness cascade)
+      if (proj.selects) {
+        if (proj.selects.sel_vendor !== undefined) {
+          const vendorEl = document.getElementById('sel_vendor');
+          vendorEl.value = proj.selects.sel_vendor;
+          populateMaterials(parseInt(proj.selects.sel_vendor));
+        }
+        if (proj.selects.sel_material !== undefined) {
+          const matEl = document.getElementById('sel_material');
+          matEl.value = proj.selects.sel_material;
+          const vi = parseInt(proj.selects.sel_vendor || 0);
+          const mi = parseInt(proj.selects.sel_material || 0);
+          populateThicknesses(vi, mi);
+        }
+        if (proj.selects.panel_thick !== undefined) {
+          document.getElementById('panel_thick').value = proj.selects.panel_thick;
+          applyPanelSelection();
+        }
+
+        // Product cascade
+        if (proj.selects.product_cat !== undefined) {
+          document.getElementById('product_cat').value = proj.selects.product_cat;
+          if (proj.selects.product_cat) onProductCatChange();
+        }
+        if (proj.selects.product_item !== undefined) {
+          setTimeout(() => {
+            const itemEl = document.getElementById('product_item');
+            itemEl.value = proj.selects.product_item;
+            if (proj.selects.product_item) onProductItemChange();
+          }, 50);
+        }
+
+        // Other selects
+        ['bulk_density','fan_spec','fork_spec','h_out_sel','h_in_sel','evap_td_select','cond_td_select'].forEach(id => {
+          if (proj.selects[id] !== undefined) {
+            const el = document.getElementById(id);
+            if (el) el.value = proj.selects[id];
+          }
+        });
+
+        // Trigger enthalpy dropdown callbacks
+        if (proj.selects.h_out_sel !== undefined) onHOutSelChange();
+        if (proj.selects.h_in_sel !== undefined) onHInSelChange();
+        if (proj.selects.fan_spec !== undefined) onFanSpecChange();
+        if (proj.selects.fork_spec !== undefined) onForkSpecChange();
+      }
+
+      // Restore checkboxes
+      if (proj.checkboxes) {
+        Object.entries(proj.checkboxes).forEach(([id, val]) => {
+          const el = document.getElementById(id);
+          if (el) el.checked = val;
+        });
+      }
+
+      // Restore fan mode radio
+      if (proj.fanMode) {
+        const radio = document.querySelector('input[name="fan_mode"][value="' + proj.fanMode + '"]');
+        if (radio) radio.checked = true;
+        onFanModeChange();
+      }
+
+      // Restore safety margin
+      if (proj.safetyMargin !== undefined) {
+        safetyMargin = proj.safetyMargin;
+        document.querySelectorAll('.margin-btns button').forEach(b => {
+          const v = parseFloat(b.dataset.val);
+          b.classList.toggle('active', Math.abs(v - safetyMargin) < 0.001);
+        });
+      }
+
+      // Restore advanced mode
+      if (proj.checkboxes && proj.checkboxes.adv_mode !== undefined) {
+        onAdvModeToggle();
+      }
+
+      // Restore advanced face panel selections
+      // Each face stores its adv_panel_{face} value (vi-mi-ti, "sync", or "custom")
+      if (proj.advFaces) {
+        Object.entries(proj.advFaces).forEach(([face, val]) => {
+          const sel = document.getElementById('adv_panel_' + face);
+          if (sel && val !== undefined) {
+            sel.value = val;
+            onAdvPanelSelect(face);
+          }
+        });
+      }
+
+      // Restore advManual
+      if (proj.advManual && typeof advManual !== 'undefined') {
+        Object.assign(advManual, proj.advManual);
+      }
+
+      // Toggle Q4 sections
+      onQ4Toggle();
+
+      // Restore blast mode visibility
+      toggleBlastMode();
+
+      // Stage detection & recalculate
+      autoDetectStages();
+      setTimeout(() => calc(), 100);
+
+      alert(t('proj_loaded'));
+
+    } catch(err) {
+      alert(t('proj_load_error'));
+      console.error('Project load error:', err);
+    }
+  };
+  reader.readAsText(file);
+  evt.target.value = ''; // allow re-loading same file
+}
+
+function resetAll(){
+  if(!confirm(t('confirm_reset'))) return;
+  const defaults = {
+    L:12,W:8,H:5,T_ext:33,T_int:-20,d_mm:150,k_val:0.02035,t_run:20,
+    mass:5000,t_pull:6,batches:1,Cp1:3.2,T_start:25,T_freeze:-1,h_latent:250,Cp2:1.7,T_target:-18,
+    n_air:5,
+    fan_simple_h:22,fan_prec_qty:4,fan_prec_h:22,fork_kw:2.0,fork_qty:1,fork_h:4,conv_kw:1.5,conv_h:8,def_evap_qty:2,def_kw:6,def_cyc:3,def_heat:30,def_drip:10,def_loss:0.3,
+    ppl:2,ppl_kw:0.35,ppl_h:8,light_kwpm:0.002,light_h:12
+  };
+  Object.entries(defaults).forEach(([id,val])=>{
+    const el = document.getElementById(id);
+    if(el) el.value = val;
+  });
+  ['chk_s1','chk_s2','chk_s3'].forEach(id => {
+    const el = document.getElementById(id);
+    el.checked = true;
+    el.disabled = false;
+  });
+  document.getElementById('ante_room').checked = false;
+  document.getElementById('chk_blast').checked = false;
+  toggleBlastMode();
+
+  // Reset evaporator audit inputs
+  document.getElementById('evap_actual_area').value = '';
+  document.getElementById('evap_actual_airflow').value = '';
+
+  // Reset condenser inputs
+  document.getElementById('cond_T_amb').value = 35;
+  document.getElementById('cond_td_select').value = 'standard';
+
+  // Reset Q4 controls
+  document.querySelector('input[name="fan_mode"][value="simple"]').checked = true;
+  document.getElementById('fan_spec').value = '0.45';
+  document.getElementById('fan_custom_kw').value = '0.5';
+  document.getElementById('fork_spec').value = '2.0';
+  document.getElementById('chk_forklift').checked = true;
+  document.getElementById('chk_conveyor').checked = false;
+  document.getElementById('chk_defrost').checked = true;
+  onFanModeChange();
+  onFanSpecChange();
+  onForkSpecChange();
+  onQ4Toggle();
+
+  // Reset Q3 enthalpy dropdowns
+  document.getElementById('h_out_sel').value = '1';
+  onHOutSelChange();
+  document.getElementById('h_in_sel').value = '2';
+  onHInSelChange();
+
+  // Reset product dropdowns
+  document.getElementById('product_cat').value = '';
+  document.getElementById('product_item').innerHTML = '<option value="">' + t('placeholder_select_item') + '</option>';
+  document.getElementById('product_item').disabled = false;
+  document.getElementById('bulk_density').value = 0;
+  document.getElementById('space_util').value = 0.4;
+  document.getElementById('daily_pct').value = 0.1;
+  document.getElementById('est_result').textContent = '';
+  safetyMargin = 0.15;
+  document.querySelectorAll('.margin-btns button').forEach((b,i)=> b.classList.toggle('active', i===1));
+
+  // Reset panel dropdown to UR Panel / PIR / 150mm
+  const vendorSel = document.getElementById('sel_vendor');
+  vendorSel.value = '0';
+  populateMaterials(0);
+  populateThicknesses(0, 0);
+  const thickSel = document.getElementById('panel_thick');
+  const defaultThickIdx = PANEL_DB[0].materials[0].thicknesses.findIndex(t => t.mm === 150);
+  thickSel.value = defaultThickIdx >= 0 ? defaultThickIdx : PANEL_DB[0].materials[0].thicknesses.length - 1;
+  applyPanelSelection();
+  initAdvPanelDropdowns();
+
+  // Reset advanced structure mode
+  document.getElementById('adv_mode').checked = false;
+  onAdvModeToggle();
+
+  // Reset all advanced manual overrides
+  Object.keys(advManual).forEach(k => advManual[k] = false);
+
+  // Unlock product fields and clear hints
+  lockProductFields(false);
+  document.getElementById('hint_s1').textContent = '';
+  document.getElementById('hint_s2').textContent = '';
+  document.getElementById('hint_s3').textContent = '';
+
+  autoDetectStages();
+  calc();
+}
+
+// Init
+loadLang();
+loadTheme();
+loadCustomData();
+initPanelDropdowns();
+initAdvPanelDropdowns();
+initProductDropdowns();
+initQ3Dropdowns();
+initForkliftDropdown();
+onHOutSelChange();
+onHInSelChange();
+autoDetectStages();
+onFanModeChange();
+onQ4Toggle();
+applyLang();
+calc();
+
+
+// ===== i18n LANGUAGE FUNCTIONS =====
+function toggleLang(){
+  currentLang = currentLang === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('refrigCalc_lang', currentLang);
+  applyLang();
+}
+
+function loadLang(){
+  const saved = localStorage.getItem('refrigCalc_lang');
+  if(saved === 'en') currentLang = 'en';
+}
+
+function initForkliftDropdown(){
+  const sel = document.getElementById('fork_spec');
+  const curVal = sel.value;
+  sel.innerHTML = '';
+  const specs = [
+    {val:'1.0', kw:'1.0'},
+    {val:'1.5', kw:'1.5'},
+    {val:'2.0', kw:'2.0'},
+  ];
+  specs.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.val;
+    opt.textContent = s.val + ' ' + t('fork_ton') + ' (' + s.kw + ' kW)';
+    sel.appendChild(opt);
+  });
+  const cOpt = document.createElement('option');
+  cOpt.value = 'custom';
+  cOpt.textContent = currentLang === 'en' ? '✏️ Custom' : '✏️ 自訂 (Custom)';
+  sel.appendChild(cOpt);
+  sel.value = curVal || '2.0';
+}
+
+function applyLang(){
+  document.getElementById('lang_toggle').textContent = currentLang === 'zh' ? '繁中' : 'EN';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    const val = t(key);
+    if(el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio'){
+      el.placeholder = val;
+    } else {
+      el.textContent = val;
+    }
+  });
+    document.querySelectorAll('[data-i18n-opt]').forEach(el => {
+      const k = el.getAttribute('data-i18n-opt');
+      const v = t(k);
+      if (v && v !== k) el.textContent = v;
+    });
+  document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : 'en';
+  initProductDropdowns();
+  initQ3Dropdowns();
+  initAdvPanelDropdowns();
+  initForkliftDropdown();
+  // Re-build DM tabs if modal is open
+  if(document.getElementById('data_modal').style.display === 'block') buildDMTabs();
+  calc();
+}
+
+// ===== DARK MODE =====
+function toggleTheme(){
+  const isDark = document.getElementById('theme_toggle').checked;
+  document.body.classList.toggle('dark', isDark);
+  document.getElementById('theme_icon').textContent = isDark ? '\u2600\uFE0F' : '\uD83C\uDF19';
+  localStorage.setItem('refrigCalc_theme', isDark ? 'dark' : 'light');
+  try { calc(); } catch(e){}
+}
+
+function loadTheme(){
+  const saved = localStorage.getItem('refrigCalc_theme');
+  if(saved === 'dark'){
+    document.body.classList.add('dark');
+    document.getElementById('theme_toggle').checked = true;
+    document.getElementById('theme_icon').textContent = '\u2600\uFE0F';
+  }
+}
+
+// ===== DEEP COPY DEFAULTS =====
+const DEFAULT_PANEL_DB = JSON.parse(JSON.stringify(PANEL_DB));
+const DEFAULT_BULK_DENSITY_DB = JSON.parse(JSON.stringify(BULK_DENSITY_DB));
+const DEFAULT_PRODUCT_DB = JSON.parse(JSON.stringify(PRODUCT_DB));
+const DEFAULT_AIR_DENSITY_TABLE = JSON.parse(JSON.stringify(AIR_DENSITY_TABLE));
+const DEFAULT_H_OUTSIDE_PRESETS = JSON.parse(JSON.stringify(H_OUTSIDE_PRESETS));
+const DEFAULT_H_INSIDE_PRESETS = JSON.parse(JSON.stringify(H_INSIDE_PRESETS));
+
+// ===== LOCAL STORAGE DATA MANAGEMENT =====
+function loadCustomData(){
+  const raw = localStorage.getItem('refrigCalc_customData');
+  if(!raw) return;
+  try {
+    const d = JSON.parse(raw);
+    if(d.panelDB) PANEL_DB = d.panelDB;
+    if(d.bulkDensityDB) BULK_DENSITY_DB = d.bulkDensityDB;
+    if(d.productDB) PRODUCT_DB = d.productDB;
+    if(d.airDensityTable) AIR_DENSITY_TABLE = d.airDensityTable;
+    if(d.hOutsidePresets) H_OUTSIDE_PRESETS = d.hOutsidePresets;
+    if(d.hInsidePresets) H_INSIDE_PRESETS = d.hInsidePresets;
+  } catch(e){ console.warn('Failed to load custom data', e); }
+}
+
+// ===== DATA MODAL =====
+const DM_TABS = [
+  {key:'panel', labelKey:'dm_tab_panel'},
+  {key:'bulk', labelKey:'dm_tab_bulk'},
+  {key:'product', labelKey:'dm_tab_product'},
+  {key:'air', labelKey:'dm_tab_air'},
+  {key:'hout', labelKey:'dm_tab_hout'},
+  {key:'hin', labelKey:'dm_tab_hin'},
+];
+
+function openDataModal(){
+  document.getElementById('data_modal').style.display = 'block';
+  buildDMTabs();
+  switchDMTab('panel');
+}
+
+function closeDataModal(){
+  document.getElementById('data_modal').style.display = 'none';
+}
+
+function buildDMTabs(){
+  const tabsEl = document.getElementById('dm_tabs');
+  tabsEl.innerHTML = '';
+  DM_TABS.forEach(t_obj => {
+    const btn = document.createElement('div');
+    btn.className = 'dm-tab';
+    btn.textContent = t_obj.labelKey ? window.t(t_obj.labelKey) : t_obj.label;
+    btn.dataset.key = t_obj.key;
+    btn.onclick = () => switchDMTab(t_obj.key);
+    tabsEl.appendChild(btn);
+  });
+}
+
+function switchDMTab(key){
+  document.querySelectorAll('.dm-tab').forEach(t => t.classList.toggle('active', t.dataset.key===key));
+  const panels = document.getElementById('dm_panels');
+  panels.innerHTML = '';
+  const panel = document.createElement('div');
+  panel.className = 'dm-panel active';
+  
+  if(key==='panel') panel.innerHTML = buildPanelTable();
+  else if(key==='bulk') panel.innerHTML = buildBulkTable();
+  else if(key==='product') panel.innerHTML = buildProductTable();
+  else if(key==='air') panel.innerHTML = buildAirTable();
+  else if(key==='hout') panel.innerHTML = buildHPresetTable(H_OUTSIDE_PRESETS, 'hout');
+  else if(key==='hin') panel.innerHTML = buildHPresetTable(H_INSIDE_PRESETS, 'hin');
+  
+  panels.appendChild(panel);
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function buildPanelTable(){
+  let rows = '';
+  PANEL_DB.forEach((vendor, vi) => {
+    vendor.materials.forEach((mat, mi) => {
+      mat.thicknesses.forEach((t, ti) => {
+        rows += '<tr>'
+          +'<td><input class="wide" value="'+esc(vendor.vendor)+'" data-field="vendor"></td>'
+          +'<td><input value="'+esc(mat.material)+'" data-field="material"></td>'
+          +'<td><input type="number" value="'+t.mm+'" data-field="mm"></td>'
+          +'<td><input type="number" step="0.001" value="'+t.k+'" data-field="k"></td>'
+          +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>'
+          +'</tr>';
+      });
+    });
+  });
+  return '<table class="dm-table" id="dm_tbl_panel">'
+    +'<thead><tr><th>\u5EE0\u5546</th><th>\u6750\u8CEA</th><th>\u539A\u5EA6(mm)</th><th>k\u503C(W/m\u00B7K)</th><th></th></tr></thead>'
+    +'<tbody>'+rows+'</tbody></table>'
+    +'<button class="dm-add-row" onclick="dmAddPanelRow();">\u2795 \u65B0\u589E\u4E00\u884C</button>';
+}
+
+function dmAddPanelRow(){
+  const tbody = document.querySelector('#dm_tbl_panel tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="wide" value="" data-field="vendor"></td>'
+    +'<td><input value="" data-field="material"></td>'
+    +'<td><input type="number" value="" data-field="mm"></td>'
+    +'<td><input type="number" step="0.001" value="" data-field="k"></td>'
+    +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>';
+  tbody.appendChild(tr);
+}
+
+function buildBulkTable(){
+  let rows = '';
+  BULK_DENSITY_DB.forEach((item) => {
+    rows += '<tr>'
+      +'<td><input class="wide" value="'+esc(item.label||item.name||'')+'" data-field="name"></td>'
+      +'<td><input type="number" value="'+item.density+'" data-field="density"></td>'
+      +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>'
+      +'</tr>';
+  });
+  return '<table class="dm-table" id="dm_tbl_bulk">'
+    +'<thead><tr><th>\u540D\u7A31</th><th>\u5BC6\u5EA6(kg/m\u00B3)</th><th></th></tr></thead>'
+    +'<tbody>'+rows+'</tbody></table>'
+    +'<button class="dm-add-row" onclick="dmAddBulkRow();">\u2795 \u65B0\u589E\u4E00\u884C</button>';
+}
+
+function dmAddBulkRow(){
+  const tbody = document.querySelector('#dm_tbl_bulk tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="wide" value="" data-field="name"></td>'
+    +'<td><input type="number" value="" data-field="density"></td>'
+    +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>';
+  tbody.appendChild(tr);
+}
+
+function buildProductTable(){
+  let rows = '';
+  Object.keys(PRODUCT_DB).forEach(cat => {
+    PRODUCT_DB[cat].forEach(p => {
+      rows += '<tr>'
+        +'<td><input class="wide" value="'+esc(cat)+'" data-field="cat"></td>'
+        +'<td><input class="wide" value="'+esc(p.name)+'" data-field="name"></td>'
+        +'<td><input type="number" step="0.01" value="'+p.Cp1+'" data-field="Cp1"></td>'
+        +'<td><input type="number" step="0.01" value="'+p.Cp2+'" data-field="Cp2"></td>'
+        +'<td><input type="number" step="0.1" value="'+p.L+'" data-field="L"></td>'
+        +'<td><input type="number" step="0.1" value="'+p.Tfreeze+'" data-field="Tfreeze"></td>'
+                +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">🗑️</button></td>'
+                +'</tr>';
+            });
+          });
+          return '<table class="dm-table" id="dm_tbl_product">'
+            +'<thead><tr><th>類別</th><th>名稱</th><th>Cp1</th><th>Cp2</th><th>L(潛熱)</th><th>凍結點(°C)</th><th></th></tr></thead>'
+            +'<tbody>'+rows+'</tbody></table>'
+            +'<button class="dm-add-row" onclick="dmAddProductRow();">➕ 新增一行</button>';
+        }
+
+function dmAddProductRow(){
+  const tbody = document.querySelector('#dm_tbl_product tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="wide" value="" data-field="cat"></td>'
+    +'<td><input class="wide" value="" data-field="name"></td>'
+    +'<td><input type="number" step="0.01" value="" data-field="Cp1"></td>'
+    +'<td><input type="number" step="0.01" value="" data-field="Cp2"></td>'
+    +'<td><input type="number" step="0.1" value="" data-field="L"></td>'
+    +'<td><input type="number" step="0.1" value="" data-field="Tfreeze"></td>'
+    +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">🗑️</button></td>';
+  tbody.appendChild(tr);
+}
+
+function buildAirTable(){
+  let rows = '';
+  AIR_DENSITY_TABLE.forEach(item => {
+    rows += '<tr>'
+      +'<td><input type="number" value="'+(item.t!==undefined?item.t:item.temp)+'" data-field="temp"></td>'
+      +'<td><input type="number" step="0.001" value="'+(item.rho!==undefined?item.rho:item.density)+'" data-field="density"></td>'
+      +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>'
+      +'</tr>';
+  });
+  return '<table class="dm-table" id="dm_tbl_air">'
+    +'<thead><tr><th>\u6EAB\u5EA6(\u00B0C)</th><th>\u5BC6\u5EA6(kg/m\u00B3)</th><th></th></tr></thead>'
+    +'<tbody>'+rows+'</tbody></table>'
+    +'<button class="dm-add-row" onclick="dmAddAirRow();">\u2795 \u65B0\u589E\u4E00\u884C</button>';
+}
+
+function dmAddAirRow(){
+  const tbody = document.querySelector('#dm_tbl_air tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input type="number" value="" data-field="temp"></td>'
+    +'<td><input type="number" step="0.001" value="" data-field="density"></td>'
+    +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>';
+  tbody.appendChild(tr);
+}
+
+function buildHPresetTable(presets, prefix){
+  let rows = '';
+  presets.forEach(item => {
+    const isCustom = item.value === null;
+    rows += '<tr class="'+(isCustom?'dm-custom-row':'')+'">'
+      +'<td><input class="wide" value="'+esc(item.label||item.name||'')+'" data-field="name" '+(isCustom?'readonly':'')+"></td>"
+      +'<td><input type="number" step="0.1" value="'+(isCustom?'':item.value)+'" data-field="value" '+(isCustom?'readonly':'')+"></td>"
+      +'<td>'+(isCustom?'<span style="font-size:.75rem;color:#999">\u81EA\u52D5</span>':'<button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button>')+'</td>'
+      +'</tr>';
+  });
+  return '<table class="dm-table" id="dm_tbl_'+prefix+'">'
+    +'<thead><tr><th>\u540D\u7A31</th><th>\u7121\u503C(kJ/kg)</th><th></th></tr></thead>'
+    +'<tbody>'+rows+'</tbody></table>'
+    +'<p class="dm-note">\u26A0\uFE0F \u300C\u81EA\u8A02\u300D\u9805\u76EE\u7531\u7CFB\u7D71\u81EA\u52D5\u7BA1\u7406\uFF0C\u7121\u6CD5\u522A\u9664\u3002</p>'
+    +'<button class="dm-add-row" onclick="dmAddHRow(\''+prefix+'\');">\u2795 \u65B0\u589E\u4E00\u884C</button>';
+}
+
+function dmAddHRow(prefix){
+  const tbody = document.querySelector('#dm_tbl_' + prefix + ' tbody');
+  const customRow = tbody.querySelector('.dm-custom-row');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="wide" value="" data-field="name"></td>'
+    +'<td><input type="number" step="0.1" value="" data-field="value"></td>'
+    +'<td><button class="del-btn" onclick="this.closest(\'tr\').remove();">\uD83D\uDDD1\uFE0F</button></td>';
+  if(customRow) tbody.insertBefore(tr, customRow);
+  else tbody.appendChild(tr);
+}
+
+function dmCollectPanelData(){
+  const rows = document.querySelectorAll('#dm_tbl_panel tbody tr');
+  const vendorMap = {};
+  const vendorOrder = [];
+  rows.forEach(tr => {
+    const vendor = tr.querySelector('[data-field="vendor"]').value.trim();
+    const material = tr.querySelector('[data-field="material"]').value.trim();
+    const mm = parseFloat(tr.querySelector('[data-field="mm"]').value)||0;
+    const k = parseFloat(tr.querySelector('[data-field="k"]').value)||0;
+    if(!vendor || !material) return;
+    const key = vendor + '|||' + material;
+    if(!vendorMap[vendor]){ vendorMap[vendor] = {vendor, materialMap:{}, matOrder:[]}; vendorOrder.push(vendor); }
+    const vObj = vendorMap[vendor];
+    if(!vObj.materialMap[material]){ vObj.materialMap[material] = []; vObj.matOrder.push(material); }
+    vObj.materialMap[material].push({mm, k});
+  });
+  return vendorOrder.map(v => {
+    const vObj = vendorMap[v];
+    return {
+      vendor: v,
+      materials: vObj.matOrder.map(m => ({material: m, thicknesses: vObj.materialMap[m]}))
+    };
+  });
+}
+
+function dmCollectBulkData(){
+  const rows = document.querySelectorAll('#dm_tbl_bulk tbody tr');
+  return Array.from(rows).map(tr => ({
+    name: tr.querySelector('[data-field="name"]').value.trim(),
+    density: parseFloat(tr.querySelector('[data-field="density"]').value)||0
+  })).filter(x => x.name);
+}
+
+function dmCollectProductData(){
+  const rows = document.querySelectorAll('#dm_tbl_product tbody tr');
+  const db = {};
+  rows.forEach(tr => {
+    const cat = tr.querySelector('[data-field="cat"]').value.trim();
+    const name = tr.querySelector('[data-field="name"]').value.trim();
+    if(!cat || !name) return;
+    if(!db[cat]) db[cat] = [];
+    db[cat].push({
+      name,
+      Cp1: parseFloat(tr.querySelector('[data-field="Cp1"]').value)||0,
+      Cp2: parseFloat(tr.querySelector('[data-field="Cp2"]').value)||0,
+      L: parseFloat(tr.querySelector('[data-field="L"]').value)||0,
+      Tfreeze: parseFloat(tr.querySelector('[data-field="Tfreeze"]').value)||0,
+    });
+  });
+  return db;
+}
+
+function dmCollectAirData(){
+  const rows = document.querySelectorAll('#dm_tbl_air tbody tr');
+  return Array.from(rows).map(tr => ({
+    t: parseFloat(tr.querySelector('[data-field="temp"]').value)||0,
+    rho: parseFloat(tr.querySelector('[data-field="density"]').value)||0
+  }));
+}
+
+function dmCollectHData(prefix){
+  const rows = document.querySelectorAll('#dm_tbl_' + prefix + ' tbody tr');
+  return Array.from(rows).map(tr => {
+    const isCustom = tr.classList.contains('dm-custom-row');
+    if(isCustom) return {name: tr.querySelector('[data-field="name"]').value, value: null};
+    const name = tr.querySelector('[data-field="name"]').value.trim();
+    const value = parseFloat(tr.querySelector('[data-field="value"]').value) || 0;
+    if(!name) return null;
+    return {name, value: isNaN(value)?null:value};
+  }).filter(x => x);
+}
+
+function dmSaveAndClose(){
+  const activeKey = document.querySelector('.dm-tab.active');
+  const key = activeKey ? activeKey.dataset.key : '';
+  
+  let panelData = PANEL_DB;
+  let bulkData = BULK_DENSITY_DB;
+  let productData = PRODUCT_DB;
+  let airData = AIR_DENSITY_TABLE;
+  let hOutData = H_OUTSIDE_PRESETS;
+  let hInData = H_INSIDE_PRESETS;
+  
+  if(key === 'panel') panelData = dmCollectPanelData();
+  else if(key === 'bulk') bulkData = dmCollectBulkData();
+  else if(key === 'product') productData = dmCollectProductData();
+  else if(key === 'air') airData = dmCollectAirData();
+  else if(key === 'hout') hOutData = dmCollectHData('hout');
+  else if(key === 'hin') hInData = dmCollectHData('hin');
+  
+  PANEL_DB = panelData;
+  BULK_DENSITY_DB = bulkData;
+  PRODUCT_DB = productData;
+  AIR_DENSITY_TABLE = airData;
+  H_OUTSIDE_PRESETS = hOutData;
+  H_INSIDE_PRESETS = hInData;
+  
+  localStorage.setItem('refrigCalc_customData', JSON.stringify({
+    panelDB: PANEL_DB,
+    bulkDensityDB: BULK_DENSITY_DB,
+    productDB: PRODUCT_DB,
+    airDensityTable: AIR_DENSITY_TABLE,
+    hOutsidePresets: H_OUTSIDE_PRESETS,
+    hInsidePresets: H_INSIDE_PRESETS,
+  }));
+  
+  initPanelDropdowns();
+  initAdvPanelDropdowns();
+  initProductDropdowns();
+  initQ3Dropdowns();
+  calc();
+  closeDataModal();
+}
+
+function dmRestoreDefaults(){
+  if(!confirm(t('dm_confirm_restore'))) return;
+  localStorage.removeItem('refrigCalc_customData');
+  PANEL_DB = JSON.parse(JSON.stringify(DEFAULT_PANEL_DB));
+  BULK_DENSITY_DB = JSON.parse(JSON.stringify(DEFAULT_BULK_DENSITY_DB));
+  PRODUCT_DB = JSON.parse(JSON.stringify(DEFAULT_PRODUCT_DB));
+  AIR_DENSITY_TABLE = JSON.parse(JSON.stringify(DEFAULT_AIR_DENSITY_TABLE));
+  H_OUTSIDE_PRESETS = JSON.parse(JSON.stringify(DEFAULT_H_OUTSIDE_PRESETS));
+  H_INSIDE_PRESETS = JSON.parse(JSON.stringify(DEFAULT_H_INSIDE_PRESETS));
+  
+  initPanelDropdowns();
+  initAdvPanelDropdowns();
+  initProductDropdowns();
+  initQ3Dropdowns();
+  calc();
+  
+  const ak = document.querySelector('.dm-tab.active');
+  if(ak) switchDMTab(ak.dataset.key);
+}
+
+// ===== Advanced Panel Per-Face Dropdowns =====
+function initAdvPanelDropdowns(){
+  ['east','west','south','north','ceil','floor'].forEach(face => {
+    const sel = document.getElementById('adv_panel_' + face);
+    if(!sel) return;
+    sel.innerHTML = '<option value="sync">' + t('adv_sync') + '</option>';
+    PANEL_DB.forEach((vendor, vi) => {
+      vendor.materials.forEach((mat, mi) => {
+        mat.thicknesses.forEach((t, ti) => {
+          const opt = document.createElement('option');
+          opt.value = vi + '-' + mi + '-' + ti;
+          opt.textContent = vendor.vendor + ' / ' + mat.material + ' / ' + t.mm + 'mm';
+          sel.appendChild(opt);
+        });
+      });
+    });
+    const cOpt = document.createElement('option');
+    cOpt.value = 'custom';
+    cOpt.textContent = t('adv_custom');
+    sel.appendChild(cOpt);
+  });
+}
+
+function onAdvPanelSelect(face){
+  const sel = document.getElementById('adv_panel_' + face);
+  const dEl = document.getElementById('adv_d_' + face);
+  const kcEl = document.getElementById('adv_kc_' + face);
+
+  if(sel.value === 'sync'){
+    // Sync from Q1 base
+    dEl.value = document.getElementById('d_mm').value;
+    kcEl.value = document.getElementById('k_val').value;
+    dEl.readOnly = true; kcEl.readOnly = true;
+    advManual['d_' + face] = false;
+    advManual['kc_' + face] = false;
+  } else if(sel.value === 'custom'){
+    dEl.readOnly = false; kcEl.readOnly = false;
+    advManual['d_' + face] = true;
+    advManual['kc_' + face] = true;
+  } else {
+    const parts = sel.value.split('-');
+    const vi = parseInt(parts[0]), mi = parseInt(parts[1]), ti = parseInt(parts[2]);
+    const t = PANEL_DB[vi].materials[mi].thicknesses[ti];
+    dEl.value = t.mm; kcEl.value = t.k;
+    dEl.readOnly = true; kcEl.readOnly = true;
+    advManual['d_' + face] = true;
+    advManual['kc_' + face] = true;
+  }
+  calcAdvK(face);
+}
+
+// ===== Export / Import JSON =====
+function dmExportJSON(){
+  const data = {
+    panelDB: PANEL_DB,
+    bulkDensityDB: BULK_DENSITY_DB,
+    productDB: PRODUCT_DB,
+    airDensityTable: AIR_DENSITY_TABLE,
+    hOutsidePresets: H_OUTSIDE_PRESETS,
+    hInsidePresets: H_INSIDE_PRESETS,
+    exportDate: new Date().toISOString(),
+    version: 'v9'
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'refrig-calc-data-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function dmImportJSON(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      const d = JSON.parse(e.target.result);
+      if(d.panelDB) PANEL_DB = d.panelDB;
+      if(d.bulkDensityDB) BULK_DENSITY_DB = d.bulkDensityDB;
+      if(d.productDB) PRODUCT_DB = d.productDB;
+      if(d.airDensityTable) AIR_DENSITY_TABLE = d.airDensityTable;
+      if(d.hOutsidePresets) H_OUTSIDE_PRESETS = d.hOutsidePresets;
+      if(d.hInsidePresets) H_INSIDE_PRESETS = d.hInsidePresets;
+
+      localStorage.setItem('refrigCalc_customData', JSON.stringify({
+        panelDB: PANEL_DB, bulkDensityDB: BULK_DENSITY_DB,
+        productDB: PRODUCT_DB, airDensityTable: AIR_DENSITY_TABLE,
+        hOutsidePresets: H_OUTSIDE_PRESETS, hInsidePresets: H_INSIDE_PRESETS,
+      }));
+
+      initPanelDropdowns();
+      initAdvPanelDropdowns();
+      initProductDropdowns();
+      initQ3Dropdowns();
+      calc();
+
+      const ak = document.querySelector('.dm-tab.active');
+      if(ak) switchDMTab(ak.dataset.key);
+      alert(t('dm_import_success') + ' ' + (d.version||'unknown') + '.');
+    } catch(err){
+      alert(t('dm_import_fail') + '\n' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  evt.target.value = '';
+}
+
+</script>
+</body>
+</html>
